@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic HMIS - Reports</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <div class="row" style="align-items:center;">
+          <h2 style="margin:0;">Reports</h2>
+          <div style="max-width:240px;">
+            <a href="dashboard.html"><button type="button">Back to Dashboard</button></a>
+          </div>
+        </div>
+
+        <div id="error" class="error" style="display:none; margin-top: 12px;"></div>
+
+        <h3 style="margin-top: 18px;">Filter Range</h3>
+        <div class="row">
+          <div>
+            <label class="muted">From</label>
+            <input id="from" type="date" />
+          </div>
+          <div>
+            <label class="muted">To</label>
+            <input id="to" type="date" />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 12px;">
+          <button id="loadVisitsBtn" type="button">Load Visits Report</button>
+          <button id="loadPatientsBtn" type="button">Load New Patients Report</button>
+          <button id="downloadCsvBtn" class="btn-secondary" type="button">Download CSV</button>
+        </div>
+
+        <h3 style="margin-top: 22px;">Summary</h3>
+        <div id="summary" class="muted">No report loaded yet.</div>
+
+        <h3 style="margin-top: 22px;">Report Data</h3>
+        <div id="tableWrap" style="margin-top: 12px;"></div>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=20260321"></script>
+    <script>
+      const errorEl = document.getElementById('error');
+      const summaryEl = document.getElementById('summary');
+      const tableWrap = document.getElementById('tableWrap');
+      let currentCsvRows = [];
+      let currentCsvHeaders = [];
+
+      function getRange() {
+        const from = document.getElementById('from').value;
+        const to = document.getElementById('to').value;
+        if (!from || !to) {
+          throw new Error('Please select both from and to dates');
+        }
+        return { from, to };
+      }
+
+      async function loadVisitsReport() {
+        const { from, to } = getRange();
+        const res = await apiFetch(`reports/visits?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'GET' });
+        const s = res.summary || {};
+        summaryEl.textContent = `Total visits: ${s.total_visits || 0}, Unique patients: ${s.total_unique_patients || 0}`;
+
+        const rows = (res.rows || []).map((r) => [
+          r.id,
+          r.visit_date,
+          r.patient_no,
+          `${r.first_name} ${r.last_name}`,
+          r.reason_for_visit || ''
+        ]);
+        currentCsvHeaders = ['Visit ID', 'Visit Date', 'Patient No', 'Patient Name', 'Reason'];
+        currentCsvRows = rows;
+        tableWrap.innerHTML = renderSimpleTable(
+          currentCsvHeaders,
+          rows
+        );
+      }
+
+      async function loadNewPatientsReport() {
+        const { from, to } = getRange();
+        const res = await apiFetch(`reports/new-patients?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'GET' });
+        const s = res.summary || {};
+        summaryEl.textContent = `Total new patients: ${s.total_new_patients || 0}`;
+
+        const rows = (res.rows || []).map((r) => [
+          r.id,
+          r.patient_no,
+          `${r.first_name} ${r.last_name}`,
+          r.sex || '',
+          r.phone || '',
+          r.created_at
+        ]);
+        currentCsvHeaders = ['Patient ID', 'Patient No', 'Patient Name', 'Sex', 'Phone', 'Created At'];
+        currentCsvRows = rows;
+        tableWrap.innerHTML = renderSimpleTable(
+          currentCsvHeaders,
+          rows
+        );
+      }
+
+      function toCsv(headers, rows) {
+        const esc = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+        const lines = [headers.map(esc).join(',')];
+        for (const row of rows) lines.push(row.map(esc).join(','));
+        return lines.join('\n');
+      }
+
+      document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+        setError(errorEl, '');
+        try {
+          if (!currentCsvRows.length) throw new Error('Load a report first before downloading CSV');
+          const csv = toCsv(currentCsvHeaders, currentCsvRows);
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `clinic-report-${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to download CSV');
+        }
+      });
+
+      document.getElementById('loadVisitsBtn').addEventListener('click', async () => {
+        setError(errorEl, '');
+        try {
+          await loadVisitsReport();
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to load visits report');
+        }
+      });
+
+      document.getElementById('loadPatientsBtn').addEventListener('click', async () => {
+        setError(errorEl, '');
+        try {
+          await loadNewPatientsReport();
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to load new patients report');
+        }
+      });
+
+      (async () => {
+        await requireAuth();
+        const today = new Date();
+        const weekAgo = new Date(today);
+        weekAgo.setDate(today.getDate() - 7);
+        document.getElementById('to').value = today.toISOString().slice(0, 10);
+        document.getElementById('from').value = weekAgo.toISOString().slice(0, 10);
+      })();
+    </script>
+  </body>
+</html>
+

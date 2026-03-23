@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic HMIS - Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <div class="row" style="align-items: center;">
+          <div>
+            <h2 style="margin: 0 0 6px;">Dashboard</h2>
+            <div id="welcome" class="muted"></div>
+          </div>
+          <div style="max-width: 240px;">
+            <button id="logoutBtn" type="button">Logout</button>
+          </div>
+        </div>
+
+        <div id="adminSection" style="display:none; margin-top: 22px;">
+          <h3 style="margin-bottom: 10px;">User Management (Admin)</h3>
+          <div class="muted" style="margin-bottom: 10px; font-size: 13px;">
+            This prototype UI only shows existing users. Admin create/update endpoints will be wired in later phases.
+          </div>
+          <div id="usersTableWrap"></div>
+        </div>
+
+        <div id="info" class="muted" style="margin-top: 18px;">
+          Core modules are now available below.
+        </div>
+
+        <div class="row" style="margin-top: 16px;">
+          <a href="patients.html"><button type="button">Patients</button></a>
+          <a href="visits.html"><button type="button">Visits / Medical History</button></a>
+          <a href="reports.html"><button type="button">Reports</button></a>
+        </div>
+
+        <div class="section">
+          <h3 style="margin-top:0;">System Modules</h3>
+          <table>
+            <tr><th>Module</th><th>Description</th></tr>
+            <tr><td>Authentication</td><td>Secure login/logout with role-based access.</td></tr>
+            <tr><td>Patients</td><td>Register, search, and edit patient demographic records.</td></tr>
+            <tr><td>Visits</td><td>Record and edit visit history with clinical notes.</td></tr>
+            <tr><td>Reports</td><td>Generate date-based visits and new patients summaries.</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=20260321"></script>
+    <script>
+      const welcomeEl = document.getElementById('welcome');
+      const adminSection = document.getElementById('adminSection');
+      const usersTableWrap = document.getElementById('usersTableWrap');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      function renderUsers(users) {
+        let html = '<table border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse: collapse;">';
+        html += '<tr><th>ID</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th></tr>';
+        for (const u of users) {
+          html += `<tr>
+            <td>${u.id}</td>
+            <td>${u.full_name}</td>
+            <td>${u.email}</td>
+            <td>${u.role}</td>
+            <td>${u.status}</td>
+          </tr>`;
+        }
+        html += '</table>';
+        usersTableWrap.innerHTML = html;
+      }
+
+      async function loadDashboard() {
+        try {
+          const me = await apiFetch('auth/me', { method: 'GET' });
+          const user = me.user;
+          welcomeEl.textContent = `Logged in as ${user.full_name} (${user.role})`;
+
+          if (user.role === 'admin') {
+            adminSection.style.display = 'block';
+            const res = await apiFetch('users', { method: 'GET' });
+            renderUsers(res.users || []);
+          }
+        } catch (err) {
+          // Not logged in (or session expired)
+          window.location.href = 'login.html';
+        }
+      }
+
+      logoutBtn.addEventListener('click', async () => {
+        await apiFetch('auth/logout', { method: 'POST' }).catch(() => null);
+        window.location.href = 'login.html';
+      });
+
+      loadDashboard();
+    </script>
+  </body>
+</html>
+

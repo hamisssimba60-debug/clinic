@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic HMIS - Register</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card" style="max-width: 520px; margin: 0 auto;">
+        <h2 style="margin-top: 0;">Register (Staff Account)</h2>
+
+        <div id="error" class="error" style="display:none;"></div>
+
+        <form id="registerForm">
+          <div style="margin-bottom: 12px;">
+            <label for="full_name" class="muted">Full Name</label>
+            <input id="full_name" name="full_name" type="text" autocomplete="name" required />
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label for="email" class="muted">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required />
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label for="password" class="muted">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required />
+          </div>
+
+          <button id="registerBtn" type="submit">Create Account</button>
+        </form>
+
+        <p class="muted" style="margin-top: 14px;">
+          Already have an account?
+          <a href="login.html">Login</a>
+        </p>
+
+        <p class="muted" style="margin-top: 14px; font-size: 13px;">
+          Note: registration creates <b>staff</b> users. Admin role is managed by the admin endpoint.
+        </p>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=20260321"></script>
+    <script>
+      const form = document.getElementById('registerForm');
+      const btn = document.getElementById('registerBtn');
+      const errorEl = document.getElementById('error');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorEl.style.display = 'none';
+
+        const full_name = document.getElementById('full_name').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+
+        btn.disabled = true;
+        try {
+          await apiFetch('auth/register', {
+            method: 'POST',
+            body: { full_name, email, password }
+          });
+          window.location.href = 'login.html';
+        } catch (err) {
+          setError(errorEl, err.message || 'Registration failed');
+          errorEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+

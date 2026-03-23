@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic HMIS - Patients</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <div class="row" style="align-items:center;">
+          <h2 style="margin:0;">Patients</h2>
+          <div style="max-width:240px;">
+            <a href="dashboard.html"><button type="button">Back to Dashboard</button></a>
+          </div>
+        </div>
+
+        <div id="error" class="error" style="display:none; margin-top: 12px;"></div>
+        <div id="success" class="success" style="display:none; margin-top: 12px;"></div>
+
+        <h3 style="margin-top: 18px;">Register Patient</h3>
+        <form id="createPatientForm">
+          <div class="row">
+            <div>
+              <label class="muted">Patient No</label>
+              <input id="patient_no" required />
+            </div>
+            <div>
+              <label class="muted">First Name</label>
+              <input id="first_name" required />
+            </div>
+            <div>
+              <label class="muted">Last Name</label>
+              <input id="last_name" required />
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label class="muted">Sex</label>
+              <select id="sex">
+                <option value="">Select</option>
+                <option value="M">M</option>
+                <option value="F">F</option>
+                <option value="Other">Other</option>
+                <option value="Unknown">Unknown</option>
+              </select>
+            </div>
+            <div>
+              <label class="muted">Date of Birth</label>
+              <input id="date_of_birth" type="date" />
+            </div>
+            <div>
+              <label class="muted">Phone</label>
+              <input id="phone" />
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <label class="muted">Address</label>
+            <input id="address" />
+          </div>
+          <div style="margin-top: 12px;">
+            <button type="submit">Save Patient</button>
+          </div>
+        </form>
+
+        <div class="section">
+          <h3 style="margin-top: 0;">Edit Patient</h3>
+          <form id="editPatientForm">
+            <input id="edit_id" type="hidden" />
+            <div class="row">
+              <div>
+                <label class="muted">Patient No</label>
+                <input id="edit_patient_no" required />
+              </div>
+              <div>
+                <label class="muted">First Name</label>
+                <input id="edit_first_name" required />
+              </div>
+              <div>
+                <label class="muted">Last Name</label>
+                <input id="edit_last_name" required />
+              </div>
+            </div>
+            <div class="row" style="margin-top: 10px;">
+              <div>
+                <label class="muted">Sex</label>
+                <select id="edit_sex">
+                  <option value="">Select</option>
+                  <option value="M">M</option>
+                  <option value="F">F</option>
+                  <option value="Other">Other</option>
+                  <option value="Unknown">Unknown</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">Date of Birth</label>
+                <input id="edit_date_of_birth" type="date" />
+              </div>
+              <div>
+                <label class="muted">Phone</label>
+                <input id="edit_phone" />
+              </div>
+            </div>
+            <div style="margin-top: 10px;">
+              <label class="muted">Address</label>
+              <input id="edit_address" />
+            </div>
+            <div class="actions" style="margin-top: 12px;">
+              <button id="saveEditBtn" type="submit">Update Patient</button>
+              <button id="clearEditBtn" class="btn-secondary" type="button">Clear Edit Form</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section">
+        <h3 style="margin-top: 0;">Patient List</h3>
+        <div class="row">
+          <input id="search" placeholder="Search by patient no or name" />
+          <button id="searchBtn" type="button">Search</button>
+          <button id="resetBtn" type="button">Reset</button>
+        </div>
+        <div id="patientsTableWrap" class="table-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=20260321"></script>
+    <script>
+      const errorEl = document.getElementById('error');
+      const successEl = document.getElementById('success');
+      const tableWrap = document.getElementById('patientsTableWrap');
+      let patientsCache = [];
+
+      function setSuccess(message) {
+        successEl.textContent = message;
+        successEl.style.display = message ? 'block' : 'none';
+      }
+
+      function fillEditForm(p) {
+        document.getElementById('edit_id').value = p.id;
+        document.getElementById('edit_patient_no').value = p.patient_no || '';
+        document.getElementById('edit_first_name').value = p.first_name || '';
+        document.getElementById('edit_last_name').value = p.last_name || '';
+        document.getElementById('edit_sex').value = p.sex || '';
+        document.getElementById('edit_date_of_birth').value = p.date_of_birth || '';
+        document.getElementById('edit_phone').value = p.phone || '';
+        document.getElementById('edit_address').value = p.address || '';
+      }
+
+      function clearEditForm() {
+        document.getElementById('editPatientForm').reset();
+        document.getElementById('edit_id').value = '';
+      }
+
+      function renderPatientsTable(patients) {
+        let html = '<table><tr><th>ID</th><th>Patient No</th><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Address</th><th>Action</th></tr>';
+        for (const p of patients) {
+          html += `<tr>
+            <td>${p.id}</td>
+            <td>${p.patient_no || ''}</td>
+            <td>${p.first_name || ''} ${p.last_name || ''}</td>
+            <td>${p.sex || ''}</td>
+            <td>${p.date_of_birth || ''}</td>
+            <td>${p.phone || ''}</td>
+            <td>${p.address || ''}</td>
+            <td><button type="button" class="btn-secondary" onclick="selectPatientForEdit(${p.id})">Edit</button></td>
+          </tr>`;
+        }
+        html += '</table>';
+        tableWrap.innerHTML = html;
+      }
+
+      window.selectPatientForEdit = function(id) {
+        const patient = patientsCache.find((p) => Number(p.id) === Number(id));
+        if (!patient) return;
+        fillEditForm(patient);
+        setSuccess('Editing patient ID ' + id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      async function loadPatients() {
+        const q = document.getElementById('search').value.trim();
+        const path = q ? `patients?q=${encodeURIComponent(q)}` : 'patients';
+        const res = await apiFetch(path, { method: 'GET' });
+        patientsCache = res.patients || [];
+        renderPatientsTable(patientsCache);
+      }
+
+      document.getElementById('createPatientForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          await apiFetch('patients', {
+            method: 'POST',
+            body: {
+              patient_no: document.getElementById('patient_no').value.trim(),
+              first_name: document.getElementById('first_name').value.trim(),
+              last_name: document.getElementById('last_name').value.trim(),
+              sex: document.getElementById('sex').value,
+              date_of_birth: document.getElementById('date_of_birth').value,
+              phone: document.getElementById('phone').value.trim(),
+              address: document.getElementById('address').value.trim()
+            }
+          });
+          e.target.reset();
+          await loadPatients();
+          setSuccess('Patient saved successfully.');
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to save patient');
+        }
+      });
+
+      document.getElementById('editPatientForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          const id = document.getElementById('edit_id').value;
+          if (!id) throw new Error('Select a patient from the list before editing');
+          await apiFetch(`patients/${id}`, {
+            method: 'PATCH',
+            body: {
+              patient_no: document.getElementById('edit_patient_no').value.trim(),
+              first_name: document.getElementById('edit_first_name').value.trim(),
+              last_name: document.getElementById('edit_last_name').value.trim(),
+              sex: document.getElementById('edit_sex').value,
+              date_of_birth: document.getElementById('edit_date_of_birth').value,
+              phone: document.getElementById('edit_phone').value.trim(),
+              address: document.getElementById('edit_address').value.trim()
+            }
+          });
+          await loadPatients();
+          setSuccess('Patient updated successfully.');
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to update patient');
+        }
+      });
+
+      document.getElementById('clearEditBtn').addEventListener('click', () => {
+        clearEditForm();
+        setSuccess('');
+      });
+
+      document.getElementById('searchBtn').addEventListener('click', async () => {
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          await loadPatients();
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to load patients');
+        }
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', async () => {
+        document.getElementById('search').value = '';
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          await loadPatients();
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to load patients');
+        }
+      });
+
+      (async () => {
+        await requireAuth();
+        await loadPatients();
+      })();
+    </script>
+  </body>
+</html>
+

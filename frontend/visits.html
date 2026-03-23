@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic HMIS - Visits</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <div class="row" style="align-items:center;">
+          <h2 style="margin:0;">Visits / Medical History</h2>
+          <div style="max-width:240px;">
+            <a href="dashboard.html"><button type="button">Back to Dashboard</button></a>
+          </div>
+        </div>
+
+        <div id="error" class="error" style="display:none; margin-top: 12px;"></div>
+        <div id="success" class="success" style="display:none; margin-top: 12px;"></div>
+
+        <h3 style="margin-top: 18px;">Record Patient Visit</h3>
+        <form id="visitForm">
+          <div class="row">
+            <div>
+              <label class="muted">Select Patient</label>
+              <select id="patient_id" required></select>
+            </div>
+            <div>
+              <label class="muted">Visit Date & Time</label>
+              <input id="visit_date" type="datetime-local" required />
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <label class="muted">Reason for Visit</label>
+            <input id="reason_for_visit" />
+          </div>
+          <div style="margin-top: 10px;">
+            <label class="muted">Clinical Notes (Medical History Entry)</label>
+            <textarea id="clinical_notes" rows="5" style="width:100%; padding:10px; border:1px solid #d1d5db; border-radius:8px;"></textarea>
+          </div>
+          <div style="margin-top: 12px;">
+            <button type="submit">Save Visit</button>
+          </div>
+        </form>
+
+        <div class="section">
+          <h3 style="margin-top: 0;">Edit Visit</h3>
+          <form id="editVisitForm">
+            <input id="edit_visit_id" type="hidden" />
+            <div class="row">
+              <div>
+                <label class="muted">Visit Date & Time</label>
+                <input id="edit_visit_date" type="datetime-local" required />
+              </div>
+            </div>
+            <div style="margin-top: 10px;">
+              <label class="muted">Reason for Visit</label>
+              <input id="edit_reason_for_visit" />
+            </div>
+            <div style="margin-top: 10px;">
+              <label class="muted">Clinical Notes</label>
+              <textarea id="edit_clinical_notes" rows="5" style="width:100%; padding:10px; border:1px solid #d1d5db; border-radius:8px;"></textarea>
+            </div>
+            <div class="actions" style="margin-top: 12px;">
+              <button type="submit">Update Visit</button>
+              <button id="clearVisitEditBtn" class="btn-secondary" type="button">Clear Edit Form</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section">
+          <h3 style="margin-top: 0;">Visit History for Selected Patient</h3>
+          <div id="visitsTableWrap" class="table-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=20260321"></script>
+    <script>
+      const errorEl = document.getElementById('error');
+      const successEl = document.getElementById('success');
+      const patientSelect = document.getElementById('patient_id');
+      const tableWrap = document.getElementById('visitsTableWrap');
+      let visitsCache = [];
+
+      function setSuccess(message) {
+        successEl.textContent = message;
+        successEl.style.display = message ? 'block' : 'none';
+      }
+
+      function toApiDateTime(localDateTime) {
+        if (!localDateTime) return '';
+        return localDateTime.replace('T', ' ') + ':00';
+      }
+
+      function toInputDateTime(dateTimeString) {
+        if (!dateTimeString) return '';
+        return dateTimeString.replace(' ', 'T').slice(0, 16);
+      }
+
+      function clearVisitEditForm() {
+        document.getElementById('editVisitForm').reset();
+        document.getElementById('edit_visit_id').value = '';
+      }
+
+      function fillVisitEditForm(visit) {
+        document.getElementById('edit_visit_id').value = visit.id;
+        document.getElementById('edit_visit_date').value = toInputDateTime(visit.visit_date || '');
+        document.getElementById('edit_reason_for_visit').value = visit.reason_for_visit || '';
+        document.getElementById('edit_clinical_notes').value = visit.clinical_notes || '';
+      }
+
+      function renderVisitsTable(visits) {
+        let html = '<table><tr><th>Visit ID</th><th>Visit Date</th><th>Reason</th><th>Clinical Notes</th><th>Recorded By</th><th>Action</th></tr>';
+        for (const v of visits) {
+          html += `<tr>
+            <td>${v.id}</td>
+            <td>${v.visit_date || ''}</td>
+            <td>${v.reason_for_visit || ''}</td>
+            <td>${v.clinical_notes || ''}</td>
+            <td>${v.created_by_name || v.created_by_user_id || ''}</td>
+            <td><button type="button" class="btn-secondary" onclick="selectVisitForEdit(${v.id})">Edit</button></td>
+          </tr>`;
+        }
+        html += '</table>';
+        tableWrap.innerHTML = html;
+      }
+
+      window.selectVisitForEdit = function(id) {
+        const visit = visitsCache.find((v) => Number(v.id) === Number(id));
+        if (!visit) return;
+        fillVisitEditForm(visit);
+        setSuccess('Editing visit ID ' + id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      async function loadPatientsIntoSelect() {
+        const res = await apiFetch('patients', { method: 'GET' });
+        const patients = res.patients || [];
+        patientSelect.innerHTML = patients
+          .map((p) => `<option value="${p.id}">${p.patient_no} - ${p.first_name} ${p.last_name}</option>`)
+          .join('');
+        if (patients.length === 0) {
+          patientSelect.innerHTML = '<option value="">No patients yet</option>';
+        }
+      }
+
+      async function loadVisitsForSelectedPatient() {
+        const patientId = patientSelect.value;
+        if (!patientId) {
+          tableWrap.innerHTML = '<div class="muted">No patient selected.</div>';
+          return;
+        }
+        const res = await apiFetch(`patients/${patientId}/visits`, { method: 'GET' });
+        visitsCache = res.visits || [];
+        renderVisitsTable(visitsCache);
+      }
+
+      patientSelect.addEventListener('change', async () => {
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          await loadVisitsForSelectedPatient();
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to load visits');
+        }
+      });
+
+      document.getElementById('visitForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          const patientId = patientSelect.value;
+          if (!patientId) throw new Error('Please select a patient');
+          await apiFetch(`patients/${patientId}/visits`, {
+            method: 'POST',
+            body: {
+              visit_date: toApiDateTime(document.getElementById('visit_date').value),
+              reason_for_visit: document.getElementById('reason_for_visit').value.trim(),
+              clinical_notes: document.getElementById('clinical_notes').value.trim()
+            }
+          });
+          e.target.reset();
+          await loadVisitsForSelectedPatient();
+          setSuccess('Visit saved successfully.');
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to save visit');
+        }
+      });
+
+      document.getElementById('editVisitForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setError(errorEl, '');
+        setSuccess('');
+        try {
+          const visitId = document.getElementById('edit_visit_id').value;
+          if (!visitId) throw new Error('Select a visit from the list before editing');
+          await apiFetch(`visits/${visitId}`, {
+            method: 'PATCH',
+            body: {
+              visit_date: toApiDateTime(document.getElementById('edit_visit_date').value),
+              reason_for_visit: document.getElementById('edit_reason_for_visit').value.trim(),
+              clinical_notes: document.getElementById('edit_clinical_notes').value.trim()
+            }
+          });
+          await loadVisitsForSelectedPatient();
+          setSuccess('Visit updated successfully.');
+        } catch (err) {
+          setError(errorEl, err.message || 'Failed to update visit');
+        }
+      });
+
+      document.getElementById('clearVisitEditBtn').addEventListener('click', () => {
+        clearVisitEditForm();
+        setSuccess('');
+      });
+
+      (async () => {
+        await requireAuth();
+        await loadPatientsIntoSelect();
+        await loadVisitsForSelectedPatient();
+      })();
+    </script>
+  </body>
+</html>
+
