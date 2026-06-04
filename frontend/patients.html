@@ -203,18 +203,40 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Insurance Type</label>
+                <label>Payment Method / Insurance Type</label>
                 <select id="insurance_type" required>
-                  <option value="none">None (Cash)</option>
-                  <option value="nhif">NHIF</option>
-                  <option value="chf">CHF</option>
+                  <option value="None">None (Cash)</option>
+                  <option value="NHIF">NHIF</option>
+                  <option value="CHF">CHF</option>
+                  <option value="Jubilee">Jubilee Insurance</option>
+                  <option value="AAR">AAR Insurance</option>
+                  <option value="Strategis">Strategis Insurance</option>
+                  <option value="Britam">Britam Insurance</option>
+                  <option value="Resolution">Resolution Insurance</option>
+                  <option value="Private">Other Private Insurance</option>
                 </select>
               </div>
             </div>
 
-            <div class="form-group">
-              <label>Insurance No</label>
-              <input type="text" id="insurance_no" placeholder="Optional" />
+            <!-- Conditional field for Cash: Control Number -->
+            <div id="controlNumberGroup" class="form-group" style="display: none; margin-bottom: 16px;">
+              <label>Payment Control Number</label>
+              <div style="position: relative;">
+                <i data-lucide="credit-card" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted); z-index: 10;"></i>
+                <input type="text" id="control_number" readonly placeholder="Generating..." style="padding-left: 40px; font-family: monospace; font-weight: bold; background: #f8fafc; color: var(--primary); cursor: not-allowed;" />
+              </div>
+              <small class="muted" style="font-size: 0.75rem; margin-top: 4px; display: block; color: var(--primary);">
+                Please pay the registration fee using this Control Number.
+              </small>
+            </div>
+
+            <!-- Conditional field for Insurance Card No -->
+            <div id="insuranceNoGroup" class="form-group" style="display: none; margin-bottom: 16px;">
+              <label>Insurance Card Number</label>
+              <div style="position: relative;">
+                <i data-lucide="shield-check" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted); z-index: 10;"></i>
+                <input type="text" id="insurance_no" placeholder="Enter insurance card number" style="padding-left: 40px;" />
+              </div>
             </div>
 
 
@@ -301,6 +323,46 @@
       }
     }
 
+    // ========== INSURANCE & PAYMENT CONDITIONAL LOGIC ==========
+    const insTypeSelect = document.getElementById('insurance_type');
+    const controlNumGroup = document.getElementById('controlNumberGroup');
+    const controlNumInput = document.getElementById('control_number');
+    const insNoGroup = document.getElementById('insuranceNoGroup');
+    const insNoInput = document.getElementById('insurance_no');
+
+    function handleInsuranceTypeChange() {
+      const type = insTypeSelect.value;
+      const isCash = (type === 'None' || type === 'none' || !type);
+      
+      if (isCash) {
+        controlNumGroup.style.display = 'block';
+        insNoGroup.style.display = 'none';
+        insNoInput.required = false;
+        
+        // Generate control number if empty
+        if (!controlNumInput.value) {
+          controlNumInput.value = generateControlNumber();
+        }
+      } else {
+        controlNumGroup.style.display = 'none';
+        insNoGroup.style.display = 'block';
+        insNoInput.required = true; // Required when insurance is selected
+        controlNumInput.value = '';
+      }
+    }
+
+    insTypeSelect.addEventListener('change', handleInsuranceTypeChange);
+
+    function generateControlNumber() {
+      // Generate a 12-digit number starting with 9926 (simulated Gepg code)
+      const prefix = '9926';
+      let suffix = '';
+      for (let i = 0; i < 8; i++) {
+        suffix += Math.floor(Math.random() * 10);
+      }
+      return prefix + suffix;
+    }
+
     // ========== RENDER VIEW DETAILS ==========
     function renderViewDetails(patient) {
       // Avatar
@@ -322,8 +384,14 @@
         { label: 'Date of Birth', value: patient.date_of_birth ? patient.date_of_birth.split('T')[0] : 'Not provided' },
         { label: 'Gender', value: genderMap[patient.sex] || patient.sex || 'Not provided' },
         { label: 'Insurance Type', value: patient.insurance_type || 'None (Cash)' },
-        { label: 'Insurance No', value: patient.insurance_no || 'N/A' },
       ];
+
+      const insLower = (patient.insurance_type || 'None').toLowerCase();
+      if (insLower !== 'none' && insLower !== 'cash') {
+        details.push({ label: 'Insurance No', value: patient.insurance_no || 'N/A' });
+      } else {
+        details.push({ label: 'Control Number', value: patient.control_number || 'N/A' });
+      }
 
       document.getElementById('viewDetailsList').innerHTML = details.map(d => `
         <div class="detail-row">
@@ -337,8 +405,15 @@
     showRegisterBtn.addEventListener('click', () => {
       editPatientId = null;
       patientForm.reset();
+      
+      insTypeSelect.value = 'None';
+      insNoInput.value = '';
+      controlNumInput.value = '';
+      
       document.getElementById('modalTitleText').textContent = 'Register New Patient';
       toggleFormMode('create');
+      handleInsuranceTypeChange();
+      
       document.getElementById('saveBtn').textContent = 'Register Patient';
       registerModal.style.display = 'flex';
     });
@@ -419,7 +494,19 @@
 
       const canManage = (currentUserRole === 'admin' || currentUserRole === 'receptionist');
       
-      const rowsHtml = patients.map(p => `
+      const rowsHtml = patients.map(p => {
+        const insType = (p.insurance_type || 'None').toUpperCase();
+        const isCash = insType === 'NONE' || insType === 'CASH';
+        const badgeStyle = isCash 
+          ? 'background: #f1f5f9; color: #64748b; border: 1px solid var(--border);'
+          : insType === 'NHIF'
+            ? 'background: var(--sidebar-active-bg); color: var(--primary); border: 1px solid var(--primary);'
+            : insType === 'CHF'
+              ? 'background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;'
+              : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;'; // Green for private insurances
+        const badgeText = isCash ? 'CASH' : insType;
+
+        return `
         <tr>
           <td style="font-weight: 700; font-family: monospace;">${p.patient_no}</td>
           <td>
@@ -427,8 +514,8 @@
             <div class="muted" style="font-size: 0.75rem;">${p.sex === 'M' ? 'Male' : p.sex === 'F' ? 'Female' : (p.sex || 'N/A')} | Ph: ${p.phone || 'N/A'}</div>
           </td>
           <td>
-            <span class="badge" style="background: ${p.insurance_type === 'nhif' ? 'var(--sidebar-active-bg)' : p.insurance_type === 'chf' ? '#f1f5f9' : '#f8fafc'}; color: ${p.insurance_type === 'nhif' ? 'var(--primary)' : p.insurance_type === 'chf' ? '#475569' : '#64748b'}; border: 1px solid ${p.insurance_type === 'nhif' ? 'var(--primary)' : 'var(--border)'};">
-              ${(p.insurance_type || 'NONE').toUpperCase()}
+            <span class="badge" style="${badgeStyle}">
+              ${badgeText}
             </span>
           </td>
           <td>
@@ -447,7 +534,8 @@
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       if (append) {
         const tbody = patientsContainer.querySelector('tbody');
@@ -508,6 +596,8 @@
           document.getElementById('gender').value = p.sex || '';
           document.getElementById('insurance_type').value = p.insurance_type || 'None';
           document.getElementById('insurance_no').value = p.insurance_no || '';
+          document.getElementById('control_number').value = p.control_number || '';
+          handleInsuranceTypeChange();
           
           // Show in view mode
           toggleFormMode('view');
@@ -537,6 +627,8 @@
           document.getElementById('gender').value = p.sex || '';
           document.getElementById('insurance_type').value = p.insurance_type || 'None';
           document.getElementById('insurance_no').value = p.insurance_no || '';
+          document.getElementById('control_number').value = p.control_number || '';
+          handleInsuranceTypeChange();
 
           document.getElementById('modalTitleText').textContent = 'Edit Patient';
           document.getElementById('saveBtn').textContent = 'Save Changes';
@@ -580,7 +672,8 @@
         date_of_birth: document.getElementById('dob').value,
         sex: document.getElementById('gender').value,
         insurance_type: document.getElementById('insurance_type').value,
-        insurance_no: document.getElementById('insurance_no').value.trim()
+        insurance_no: document.getElementById('insurance_no').value.trim(),
+        control_number: document.getElementById('control_number').value.trim()
       };
 
       try {
@@ -603,10 +696,13 @@
                 notes: 'Newly registered patient awaiting triage'
               }
             });
-            showNotify(
-              `Patient registered! MRN: ${result.patient_no} — Queue #${String(queueResult.queue_number).padStart(3, '0')}`,
-              '🎉'
-            );
+            
+            const isCash = (body.insurance_type === 'None' || body.insurance_type === 'none');
+            const successMsg = isCash 
+              ? `Patient registered! MRN: ${result.patient_no} | Control No: ${body.control_number} — Queue #${String(queueResult.queue_number).padStart(3, '0')}`
+              : `Patient registered! MRN: ${result.patient_no} — Queue #${String(queueResult.queue_number).padStart(3, '0')}`;
+              
+            showNotify(successMsg, '🎉');
           } catch (qErr) {
             console.error('Queue entry failed:', qErr);
             showNotify(`Patient registered (MRN: ${result.patient_no}) but queue entry failed.`, '⚠️');

@@ -201,41 +201,46 @@ if ($path === 'patients') {
     $rows=[]; while($row=$r->fetch_assoc()) $rows[]=$row;
     respond(['ok'=>true,'patients'=>$rows]);
   }
-  if ($method === 'POST') {
-    $u = require_roles(['admin', 'receptionist']);
-    $b = get_body();
-    $pno=clean($b['patient_no']??''); $fn=clean($b['first_name']??''); $ln=clean($b['last_name']??'');
-    $sex=clean($b['sex']??''); $dob=clean($b['date_of_birth']??'');
-    $ph=clean($b['phone']??''); $addr=clean($b['address']??'');
-    $insRaw=strtolower(clean($b['insurance_type']??'none'));
-    $ins = in_array($insRaw, ['none', 'nhif', 'chf']) ? $insRaw : 'none';
-    $insNo=clean($b['insurance_no']??'');
+    if ($method === 'POST') {
+      $u = require_roles(['admin', 'receptionist']);
+      $b = get_body();
+      $pno=clean($b['patient_no']??''); $fn=clean($b['first_name']??''); $ln=clean($b['last_name']??'');
+      $sex=clean($b['sex']??''); $dob=clean($b['date_of_birth']??'');
+      $ph=clean($b['phone']??''); $addr=clean($b['address']??'');
+      $ins=clean($b['insurance_type']??'None');
+      $insNo=clean($b['insurance_no']??'');
+      $controlNo=clean($b['control_number']??'');
 
-    if($fn===''||$ln==='') respond_error('first_name and last_name required',422);
+      if($fn===''||$ln==='') respond_error('first_name and last_name required',422);
 
-    // Auto-generate patient_no if not provided (format: P-YYYYNNNN)
-    if ($pno === '') {
-      $year = date('Y');
-      $maxRes = $conn->query("SELECT patient_no FROM patients WHERE patient_no LIKE 'P-{$year}%' ORDER BY patient_no DESC LIMIT 1");
-      $maxRow = $maxRes->fetch_assoc();
-      if ($maxRow) {
-        $lastNum = (int)substr((string)$maxRow['patient_no'], 6); // after "P-2026"
-        $pno = 'P-' . $year . str_pad((string)($lastNum + 1), 4, '0', STR_PAD_LEFT);
-      } else {
-        $pno = 'P-' . $year . '0001';
+      // Normalize None/Cash insurance type
+      if (strtolower($ins) === 'none' || strtolower($ins) === 'cash' || $ins === '') {
+        $ins = 'None';
       }
+
+      // Auto-generate patient_no if not provided (format: P-YYYYNNNN)
+      if ($pno === '') {
+        $year = date('Y');
+        $maxRes = $conn->query("SELECT patient_no FROM patients WHERE patient_no LIKE 'P-{$year}%' ORDER BY patient_no DESC LIMIT 1");
+        $maxRow = $maxRes->fetch_assoc();
+        if ($maxRow) {
+          $lastNum = (int)substr((string)$maxRow['patient_no'], 6); // after "P-2026"
+          $pno = 'P-' . $year . str_pad((string)($lastNum + 1), 4, '0', STR_PAD_LEFT);
+        } else {
+          $pno = 'P-' . $year . '0001';
+        }
+      }
+
+      $ck=$conn->prepare('SELECT id FROM patients WHERE patient_no=? LIMIT 1'); $ck->bind_param('s',$pno); $ck->execute();
+      if($ck->get_result()->fetch_assoc()) respond_error('patient_no exists',409);
+
+      $s=$conn->prepare('INSERT INTO patients (patient_no,first_name,last_name,sex,date_of_birth,phone,address,insurance_type,insurance_no,control_number) VALUES (?,?,?,?,?,?,?,?,?,?)');
+      $sexV=$sex===''?null:$sex; $dobV=$dob===''?null:$dob; $phV=$ph===''?null:$ph; $addrV=$addr===''?null:$addr; $insNoV=$insNo===''?null:$insNo; $controlNoV=$controlNo===''?null:$controlNo;
+      $s->bind_param('ssssssssss',$pno,$fn,$ln,$sexV,$dobV,$phV,$addrV,$ins,$insNoV,$controlNoV); $s->execute();
+      $nid=(int)$conn->insert_id;
+      audit($conn,(int)$u['id'],'PATIENT_CREATE','patient',(string)$nid);
+      respond(['ok'=>true,'id'=>$nid,'patient_no'=>$pno],201);
     }
-
-    $ck=$conn->prepare('SELECT id FROM patients WHERE patient_no=? LIMIT 1'); $ck->bind_param('s',$pno); $ck->execute();
-    if($ck->get_result()->fetch_assoc()) respond_error('patient_no exists',409);
-
-    $s=$conn->prepare('INSERT INTO patients (patient_no,first_name,last_name,sex,date_of_birth,phone,address,insurance_type,insurance_no) VALUES (?,?,?,?,?,?,?,?,?)');
-    $sexV=$sex===''?null:$sex; $dobV=$dob===''?null:$dob; $phV=$ph===''?null:$ph; $addrV=$addr===''?null:$addr; $insNoV=$insNo===''?null:$insNo;
-    $s->bind_param('sssssssss',$pno,$fn,$ln,$sexV,$dobV,$phV,$addrV,$ins,$insNoV); $s->execute();
-    $nid=(int)$conn->insert_id;
-    audit($conn,(int)$u['id'],'PATIENT_CREATE','patient',(string)$nid);
-    respond(['ok'=>true,'id'=>$nid,'patient_no'=>$pno],201);
-  }
 }
 
 if (preg_match('#^patients/(\d+)$#', $path, $m)) {
@@ -250,14 +255,15 @@ if (preg_match('#^patients/(\d+)$#', $path, $m)) {
   if ($method==='PATCH') {
     $u=require_roles(['admin', 'receptionist']);
     $b=get_body(); $fields=[]; $types=''; $vals=[];
-    foreach(['first_name','last_name','sex','date_of_birth','phone','address','insurance_no'] as $f) {
+    foreach(['first_name','last_name','sex','date_of_birth','phone','address','insurance_no','control_number'] as $f) {
       if(array_key_exists($f,$b)) { $fields[]="$f=?"; $types.='s'; $vals[]=clean($b[$f]); }
     }
-    // Sanitize insurance_type to match ENUM('none','nhif','chf')
     if(array_key_exists('insurance_type',$b)) {
-      $insRaw=strtolower(clean($b['insurance_type']));
-      $insVal=in_array($insRaw,['none','nhif','chf'])?$insRaw:'none';
-      $fields[]='insurance_type=?'; $types.='s'; $vals[]=$insVal;
+      $ins=clean($b['insurance_type']);
+      if (strtolower($ins) === 'none' || strtolower($ins) === 'cash' || $ins === '') {
+        $ins = 'None';
+      }
+      $fields[]='insurance_type=?'; $types.='s'; $vals[]=$ins;
     }
     if(!$fields) respond_error('No fields',422);
     $sql='UPDATE patients SET '.implode(',',$fields).' WHERE id=?'; $types.='i'; $vals[]=$pid;
@@ -464,7 +470,8 @@ if (preg_match('#^prescriptions/(\d+)/dispense$#', $path, $m) && $method==='POST
   if($pr['status']==='dispensed') respond_error('Already dispensed',400);
 
   // Check payment for uninsured
-  if($pr['insurance_type']==='None') {
+  $insLower = strtolower($pr['insurance_type'] ?? 'none');
+  if($insLower === 'none' || $insLower === 'cash') {
     $ck=$conn->prepare('SELECT b.status FROM bills b WHERE b.visit_id=? AND b.status IN ("paid","waived") LIMIT 1');
     $ck->bind_param('i',$pr['visit_id']); $ck->execute();
     if(!$ck->get_result()->fetch_assoc()) {
@@ -510,7 +517,8 @@ if ($path === 'prescriptions/dispense-all' && $method === 'POST') {
   $visitId = $visitIds[0];
 
   // 2. Logic Check: Insurance vs Cash
-  $isInsured = ($insuranceType === 'NHIF' || $insuranceType === 'CHF');
+  $insLower = strtolower($insuranceType ?? 'none');
+  $isInsured = ($insLower !== 'none' && $insLower !== 'cash' && $insLower !== '');
   if (!$isInsured) {
     // Must be paid or waived
     $ck = $conn->prepare('SELECT status FROM bills WHERE visit_id = ? AND (status = "paid" OR status = "waived") LIMIT 1');

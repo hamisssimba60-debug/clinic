@@ -48,10 +48,16 @@ run_sql($conn, 'Add phone column',
 // 2. Alter patients table: add insurance columns
 echo "\n[2] Updating patients table...\n";
 run_sql($conn, 'Add insurance_type',
-    "ALTER TABLE patients ADD COLUMN insurance_type ENUM('NHIF','CHF','Private','None') NOT NULL DEFAULT 'None' AFTER address"
+    "ALTER TABLE patients ADD COLUMN insurance_type VARCHAR(50) NOT NULL DEFAULT 'None' AFTER address"
+);
+run_sql($conn, 'Modify insurance_type to VARCHAR',
+    "ALTER TABLE patients MODIFY COLUMN insurance_type VARCHAR(50) NOT NULL DEFAULT 'None'"
 );
 run_sql($conn, 'Add insurance_no',
     "ALTER TABLE patients ADD COLUMN insurance_no VARCHAR(50) NULL AFTER insurance_type"
+);
+run_sql($conn, 'Add control_number',
+    "ALTER TABLE patients ADD COLUMN control_number VARCHAR(50) NULL AFTER insurance_no"
 );
 
 // 3. Alter visits table: add diagnosis column
