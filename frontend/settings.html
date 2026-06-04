@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>System Settings - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <!-- Dynamic -->
+      </nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-navbar">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 700; color: var(--text-main);">System Settings</h1>
+          <p class="muted" style="font-size: 0.875rem;">Configure clinic identity and global parameters.</p>
+        </div>
+        <div class="user-profile">
+          <div style="text-align: right;">
+            <p id="userName" style="font-size: 0.875rem; font-weight: 600; color: var(--text-main);">Loading...</p>
+            <p id="userRole" class="muted" style="font-size: 0.75rem; font-weight: 500;"></p>
+          </div>
+          <div id="userAvatar" class="avatar">S</div>
+        </div>
+      </header>
+
+      <div style="max-width: 800px;">
+        <section class="card">
+          <h3 style="font-size: 1.125rem; font-weight: 700; margin-bottom: 24px; display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="building-2" style="width: 20px; color: var(--primary);"></i>
+            Clinic Identity
+          </h3>
+          
+          <form id="settingsForm">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+              <div class="form-group">
+                <label>Clinic Name</label>
+                <input type="text" id="clinic_name" placeholder="E.g. Simba Health Clinic" required />
+              </div>
+              <div class="form-group">
+                <label>Tagline / Motto</label>
+                <input type="text" id="clinic_tagline" placeholder="E.g. Quality care for all" />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 10px;">
+              <div class="form-group">
+                <label>System Email</label>
+                <input type="email" id="email" placeholder="contact@clinic.com" required />
+              </div>
+              <div class="form-group">
+                <label>Phone Number</label>
+                <input type="tel" id="phone" placeholder="e.g. 0712345678" pattern="[0-9+]{10,15}" title="Please enter a valid phone number (min 10 digits)" required />
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 10px;">
+              <label>Physical Address</label>
+              <textarea id="address" rows="2" placeholder="Street, Building, City..."></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-top: 10px;">
+              <div class="form-group">
+                <label>Footer Text (Dashboard)</label>
+                <input type="text" id="footer_text" placeholder="E.g. Powered by Clinic HMIS &copy; 2026" />
+              </div>
+              <div class="form-group">
+                <label>Clinic Logo</label>
+                <input type="file" id="logoFile" accept="image/*" style="padding: 6px; font-size: 0.75rem;" />
+                <input type="hidden" id="logo_url" />
+              </div>
+            </div>
+            
+            <div id="logoPreview" style="margin-top: 10px; display: none;">
+              <img id="previewImg" src="" alt="Clinic Logo" style="max-height: 80px; border-radius: 8px; border: 1px solid var(--border);" />
+            </div>
+
+            <div style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border);">
+              <button type="submit" id="saveBtn" class="btn-primary" style="padding: 12px 32px;">Save Configuration</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js?v=20260416"></script>
+  <script>
+    lucide.createIcons();
+    const settingsForm = document.getElementById('settingsForm');
+
+    async function initSettings() {
+      try {
+        const me = await requireAuth();
+        applyRolePermissions(me);
+        if (document.getElementById('userName')) document.getElementById('userName').textContent = me.full_name;
+        if (document.getElementById('userRole')) document.getElementById('userRole').textContent = formatRole(me.role);
+        if (document.getElementById('userAvatar')) document.getElementById('userAvatar').textContent = me.full_name.charAt(0).toUpperCase();
+
+        loadSettings();
+      } catch (err) {
+        window.location.href = 'login.html';
+      }
+    }
+
+    async function loadSettings() {
+      try {
+        const res = await apiFetch('settings');
+        if (res.settings) {
+          const s = res.settings;
+          document.getElementById('clinic_name').value = s.clinic_name || '';
+          document.getElementById('clinic_tagline').value = s.clinic_tagline || '';
+          document.getElementById('email').value = s.email || '';
+          document.getElementById('phone').value = s.phone || '';
+          document.getElementById('address').value = s.address || '';
+          document.getElementById('footer_text').value = s.footer_text || '';
+          document.getElementById('logo_url').value = s.logo_url || '';
+          
+          if (s.logo_url) {
+            document.getElementById('logoPreview').style.display = 'block';
+            // Ensure path is correct relative to frontend/
+            const logoSrc = s.logo_url.startsWith('http') ? s.logo_url : '../' + s.logo_url;
+            document.getElementById('previewImg').src = logoSrc;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+      }
+    }
+
+    settingsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const logoFile = document.getElementById('logoFile').files[0];
+      let logoUrl = document.getElementById('logo_url').value;
+
+      try {
+        // 1. Upload logo if selected
+        if (logoFile) {
+          const formData = new FormData();
+          formData.append('file', logoFile);
+          const uploadRes = await fetch(`${API_BASE}/upload`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+              // 'Authorization': `Bearer ${localStorage.getItem('token')}` // If needed
+            }
+          });
+          const uploadData = await uploadRes.json();
+          if (uploadData.ok) {
+            logoUrl = uploadData.url;
+          } else {
+            throw new Error(uploadData.error || 'Logo upload failed');
+          }
+        }
+
+        const body = {
+          clinic_name: document.getElementById('clinic_name').value.trim(),
+          clinic_tagline: document.getElementById('clinic_tagline').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          address: document.getElementById('address').value.trim(),
+          footer_text: document.getElementById('footer_text').value.trim(),
+          logo_url: logoUrl
+        };
+
+        await apiFetch('settings', { method: 'POST', body });
+        alert('Successful! System settings updated.');
+        loadSettings(); // Refresh to show new logo
+      } catch (err) {
+        alert('Update failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Configuration';
+      }
+    });
+
+    initSettings();
+  </script>
+</body>
+</html>

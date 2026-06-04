@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Patient Queue - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Success notification banner */
+    .notify-banner {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 2000;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(5, 150, 105, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transform: translateX(120%);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      max-width: 420px;
+    }
+    .notify-banner.show {
+      transform: translateX(0);
+    }
+    .notify-banner .notify-close {
+      background: none;
+      border: none;
+      color: white;
+      cursor: pointer;
+      opacity: 0.7;
+      font-size: 1.2rem;
+      padding: 0 0 0 8px;
+    }
+    .notify-banner .notify-close:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+      </nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-navbar">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 700; color: var(--text-main);">Patient Queue</h1>
+          <p class="muted" style="font-size: 0.875rem;">Manage and track patient progress across departments.</p>
+        </div>
+        <div class="user-profile">
+          <div style="text-align: right;">
+            <p id="userName" style="font-size: 0.875rem; font-weight: 600; color: var(--text-main);">Loading...</p>
+            <p id="userRole" class="muted" style="font-size: 0.75rem; font-weight: 500;"></p>
+          </div>
+          <div id="userAvatar" class="avatar">A</div>
+        </div>
+      </header>
+
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+          <div style="display: flex; gap: 16px; align-items: center;">
+            <div style="position: relative; width: 320px;">
+              <i data-lucide="search" style="position: absolute; left: 12px; top: 10px; width: 18px; color: var(--text-muted);"></i>
+              <input type="text" id="queueSearch" placeholder="Search by name or MRN..." style="padding-left: 40px; border-radius: 100px; height: 40px; background: #f9fafb;" />
+            </div>
+            <button class="btn-outline" onclick="loadQueue()" style="font-size: 0.75rem;">Refresh</button>
+          </div>
+          <button id="regBtn" class="btn-primary" onclick="window.location.href='patients.html'" style="display:none;">Register New Patient</button>
+        </div>
+
+        <div class="table-container">
+          <table id="queueTable">
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Patient Details</th>
+                <th>Department</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="queueBody">
+              <tr><td colspan="6" style="text-align:center;">Loading queue...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Triage Modal -->
+      <div id="triageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center; padding:20px;">
+        <div class="card" style="width:100%; max-width:600px; max-height:90vh; overflow-y:auto;">
+          <h3 style="margin-bottom:20px;">Patient Triage (Vitals)</h3>
+          <div id="triagePatientInfo" style="margin-bottom:20px; padding:12px; background:#f9fafb; border-radius:8px; font-weight:600;"></div>
+          <form id="triageForm">
+            <input type="hidden" id="triagePatientId" />
+            <input type="hidden" id="triageQueueId" />
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+              <div class="form-group"><label>Weight (kg)</label><input type="number" step="0.1" id="weight_kg" /></div>
+              <div class="form-group"><label>Height (cm)</label><input type="number" step="0.1" id="height_cm" /></div>
+              <div class="form-group"><label>Temp (°C)</label><input type="number" step="0.1" id="temperature_c" /></div>
+              <div class="form-group"><label>BP (Systolic)</label><input type="number" id="bp_systolic" /></div>
+              <div class="form-group"><label>BP (Diastolic)</label><input type="number" id="bp_diastolic" /></div>
+              <div class="form-group"><label>Pulse Rate (bpm)</label><input type="number" id="pulse_rate" /></div>
+              <div class="form-group"><label>Resp. Rate</label><input type="number" id="respiratory_rate" /></div>
+              <div class="form-group"><label>SPO2 (%)</label><input type="number" id="spo2" /></div>
+            </div>
+            <div class="form-group" style="margin-top:16px;"><label>Triage Notes</label><textarea id="triage_notes" rows="3"></textarea></div>
+            <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:12px;">
+              <button type="button" class="btn-outline" onclick="closeTriage()">Cancel</button>
+              <button type="submit" class="btn-primary">Save & Forward to Clinical</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Redirect Modal -->
+      <div id="redirectModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center; padding:20px;">
+        <div class="card" style="width:100%; max-width:400px;">
+          <h3>Redirect Patient</h3>
+          <p class="muted" id="redirectInfo" style="margin:16px 0;"></p>
+          <input type="hidden" id="redirectQueueId" />
+          <div class="form-group">
+            <label>Destination Department</label>
+            <select id="redirectDept">
+              <option value="clinical">Clinical / Consultation</option>
+              <option value="lab">Laboratory</option>
+              <option value="pharmacy">Pharmacy</option>
+              <option value="cashier">Billing / Cashier</option>
+              <option value="reception">Reception</option>
+            </select>
+          </div>
+          <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:12px;">
+            <button class="btn-outline" onclick="closeRedirect()">Cancel</button>
+            <button class="btn-primary" onclick="submitRedirect()">Update Queue</button>
+          </div>
+        </div>
+      </div>
+      <!-- Success Notification Banner -->
+      <div id="notifyBanner" class="notify-banner">
+        <span id="notifyIcon">✅</span>
+        <span id="notifyText"></span>
+        <button class="notify-close" onclick="hideNotify()">&times;</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js?v=20260321"></script>
+  <script>
+    lucide.createIcons();
+    let currentUser = null;
+
+    function showNotify(message, icon = '✅') {
+      const banner = document.getElementById('notifyBanner');
+      document.getElementById('notifyText').textContent = message;
+      document.getElementById('notifyIcon').textContent = icon;
+      banner.classList.add('show');
+      setTimeout(() => banner.classList.remove('show'), 5000);
+    }
+    function hideNotify() {
+      document.getElementById('notifyBanner').classList.remove('show');
+    }
+
+    async function initQueue() {
+      try {
+        currentUser = await requireAuth();
+        applyRolePermissions(currentUser);
+        if (document.getElementById('userName')) document.getElementById('userName').textContent = currentUser.full_name;
+        if (document.getElementById('userRole')) document.getElementById('userRole').textContent = formatRole(currentUser.role);
+        if (document.getElementById('userAvatar')) document.getElementById('userAvatar').textContent = currentUser.full_name.charAt(0).toUpperCase();
+
+        if (currentUser.role === 'receptionist') {
+          document.getElementById('regBtn').style.display = 'block';
+        }
+
+        loadQueue();
+        setInterval(loadQueue, 30000); 
+      } catch (err) {
+        window.location.href = 'login.html';
+      }
+    }
+
+    // Real-time Search
+    document.getElementById('queueSearch').addEventListener('input', debounce((e) => {
+      loadQueue(e.target.value.trim());
+    }, 500));
+
+    async function loadQueue(query = '') {
+      const tbody = document.getElementById('queueBody');
+      try {
+        const url = query ? `queue?q=${encodeURIComponent(query)}` : 'queue';
+        const res = await apiFetch(url, { method: 'GET' });
+        const queue = res.queue || [];
+        
+        if (queue.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Queue is currently empty</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = queue.map(q => `
+          <tr>
+            <td style="font-weight: 700; font-size: 1.1rem;">${String(q.queue_number).padStart(3, '0')}</td>
+            <td>
+              <div style="font-weight: 700; color: var(--text-main);">${q.first_name} ${q.last_name}</div>
+              <div class="muted" style="font-size: 0.75rem;">MRN: ${q.patient_no} | ${q.insurance_type || 'Cash'}</div>
+            </td>
+            <td><span class="badge" style="background:#f1f5f9; color:#475569;">${q.department.toUpperCase()}</span></td>
+            <td><span class="badge ${getPriorityClass(q.priority)}">${q.priority.toUpperCase()}</span></td>
+            <td><span class="badge ${getStatusClass(q.status)}">${q.status.replace('_', ' ').toUpperCase()}</span></td>
+            <td>${getActionBtns(q)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">${err.message}</td></tr>`;
+      }
+    }
+
+    function getPriorityClass(p) {
+      if (p === 'emergency') return 'badge-danger';
+      if (p === 'urgent') return 'badge-warning';
+      return 'badge-primary';
+    }
+
+    function getStatusClass(s) {
+      if (s === 'waiting') return 'badge-warning';
+      if (s === 'completed') return 'badge-success';
+      return 'badge-primary';
+    }
+
+    function getActionBtns(q) {
+      const btnStyle = "padding: 6px 10px; font-size: 0.7rem; text-decoration:none;";
+      let html = '<div style="display:flex; gap:8px;">';
+
+      const role = currentUser.role;
+      const dept = q.department;
+
+      // Consult Action (Clinical)
+      if ((role === 'admin' || role === 'clinical' || role === 'doctor') && dept === 'clinical') {
+        html += `<a href="consultation.html?patient_id=${q.patient_id}&queue_id=${q.id}&visit_id=${q.visit_id || ''}" class="btn-primary" style="${btnStyle}">Consult</a>`;
+      } 
+      
+      // If it's a doctor and patient is in reception, maybe show Triage?
+      if ((role === 'admin' || role === 'clinical') && dept === 'reception') {
+        html += `<button onclick="openTriage(${q.patient_id}, ${q.id}, '${q.first_name} ${q.last_name}')" class="btn-outline" style="${btnStyle}; border-color:var(--primary); color:var(--primary);">Triage</button>`;
+      }      
+      // Lab Action
+      if ((role === 'admin' || role === 'lab') && dept === 'lab') {
+        html += `<a href="lab.html?patient_id=${q.patient_id}&queue_id=${q.id}" class="btn-outline" style="${btnStyle}">Tests</a>`;
+      } 
+      
+      // Pharmacy Action
+      if ((role === 'admin' || role === 'pharmacy') && dept === 'pharmacy') {
+        html += `<a href="pharmacy.html?patient_id=${q.patient_id}&queue_id=${q.id}" class="btn-outline" style="${btnStyle}">Dispense</a>`;
+      } 
+      
+      // Billing Action
+      if ((role === 'admin' || role === 'cashier') && dept === 'cashier') {
+        html += `<a href="billing.html?patient_id=${q.patient_id}&queue_id=${q.id}" class="btn-outline" style="${btnStyle}">Bill</a>`;
+      }
+
+      // Receptionist & Admin tools
+      if (role === 'admin' || role === 'receptionist') {
+        if (dept === 'reception') {
+          html += `<button onclick="openTriage(${q.patient_id}, ${q.id}, '${q.first_name} ${q.last_name}')" class="btn-outline" style="${btnStyle}; border-color:var(--primary); color:var(--primary);">Triage</button>`;
+        }
+        html += `<button onclick="openRedirect(${q.id}, '${q.first_name} ${q.last_name}', '${q.department}')" class="btn-outline" style="${btnStyle}">Move</button>`;
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    // Triage Logic
+    function openTriage(patId, qId, name) {
+      document.getElementById('triagePatientId').value = patId;
+      document.getElementById('triageQueueId').value = qId;
+      document.getElementById('triagePatientInfo').textContent = name;
+      document.getElementById('triageModal').style.display = 'flex';
+    }
+    function closeTriage() { document.getElementById('triageModal').style.display = 'none'; }
+
+    document.getElementById('triageForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const patId = document.getElementById('triagePatientId').value;
+      const qId = document.getElementById('triageQueueId').value;
+      const body = {
+        patient_id: patId,
+        weight_kg: document.getElementById('weight_kg').value,
+        height_cm: document.getElementById('height_cm').value,
+        temperature_c: document.getElementById('temperature_c').value,
+        bp_systolic: document.getElementById('bp_systolic').value,
+        bp_diastolic: document.getElementById('bp_diastolic').value,
+        pulse_rate: document.getElementById('pulse_rate').value,
+        respiratory_rate: document.getElementById('respiratory_rate').value,
+        spo2: document.getElementById('spo2').value,
+        triage_notes: document.getElementById('triage_notes').value
+      };
+
+      try {
+        const visit = await apiFetch('visits', { method: 'POST', body });
+        // Update queue to clinical
+        await apiFetch(`queue/${qId}`, { method: 'PATCH', body: { department: 'clinical', visit_id: visit.id, notes: 'Vitals captured.' } });
+        showNotify('Send successful', '✅');
+        closeTriage();
+        loadQueue();
+      } catch (err) { alert('Error: ' + err.message); }
+    };
+
+    // Redirect Logic
+    function openRedirect(qId, name, currentDept) {
+      document.getElementById('redirectQueueId').value = qId;
+      document.getElementById('redirectInfo').textContent = `Move ${name} from ${currentDept.toUpperCase()}`;
+      document.getElementById('redirectDept').value = currentDept;
+      document.getElementById('redirectModal').style.display = 'flex';
+    }
+    function closeRedirect() { document.getElementById('redirectModal').style.display = 'none'; }
+
+    async function submitRedirect() {
+      const qId = document.getElementById('redirectQueueId').value;
+      const dept = document.getElementById('redirectDept').value;
+      try {
+        await apiFetch(`queue/${qId}`, { method: 'PATCH', body: { department: dept } });
+        showNotify('Send successful', '✅');
+        closeRedirect();
+        loadQueue();
+      } catch (err) { alert('Error: ' + err.message); }
+    }
+
+    initQueue();
+  </script>
+</body>
+</html>

@@ -1,77 +1,115 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clinic HMIS - Register</title>
-    <link rel="stylesheet" href="css/styles.css" />
-  </head>
-  <body>
-    <div class="container">
-      <div class="card" style="max-width: 520px; margin: 0 auto;">
-        <h2 style="margin-top: 0;">Register (Staff Account)</h2>
 
-        <div id="error" class="error" style="display:none;"></div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Register - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
 
-        <form id="registerForm">
-          <div style="margin-bottom: 12px;">
-            <label for="full_name" class="muted">Full Name</label>
-            <input id="full_name" name="full_name" type="text" autocomplete="name" required />
+<body>
+  <div class="auth-wrapper">
+    <div class="card" style="max-width: 520px; width: 100%; padding: 40px;">
+      <div style="text-align: center; margin-bottom: 32px;">
+        <div
+          style="display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; background: var(--sidebar-active-bg); color: var(--primary); border-radius: 16px; margin-bottom: 16px;">
+          <i data-lucide="user-plus" style="width: 32px; height: 32px;"></i>
+        </div>
+        <h2 style="font-size: 1.75rem; font-weight: 700; color: var(--text-main);">Create Account</h2>
+        <p class="muted">Join our medical management system</p>
+      </div>
+
+      <div id="error" class="error" style="display:none;"></div>
+      <div id="success" class="success" style="display:none;"></div>
+
+      <form id="registerForm">
+        <div class="form-group">
+          <label for="full_name">Full Name</label>
+          <div style="position: relative;">
+            <i data-lucide="user"
+              style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);"></i>
+            <input id="full_name" name="full_name" type="text" placeholder="Enter your full name"
+              style="padding-left: 40px;" required />
           </div>
+        </div>
 
-          <div style="margin-bottom: 12px;">
-            <label for="email" class="muted">Email</label>
-            <input id="email" name="email" type="email" autocomplete="username" required />
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <div style="position: relative;">
+            <i data-lucide="mail"
+              style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);"></i>
+            <input id="email" name="email" type="email" placeholder="Enter your email address"
+              style="padding-left: 40px;" required />
           </div>
+        </div>
 
-          <div style="margin-bottom: 12px;">
-            <label for="password" class="muted">Password</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" required />
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div style="position: relative;">
+            <i data-lucide="lock"
+              style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);"></i>
+            <input id="password" name="password" type="password" placeholder="••••••••" style="padding-left: 40px;"
+              required />
           </div>
+        </div>
 
-          <button id="registerBtn" type="submit">Create Account</button>
-        </form>
+        <button id="registerBtn" type="submit" class="btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;">
+          Create Account
+          <i data-lucide="check-circle-2" style="width: 18px; height: 18px;"></i>
+        </button>
+      </form>
 
-        <p class="muted" style="margin-top: 14px;">
+      <div style="margin-top: 24px; text-align: center; font-size: 0.875rem;">
+        <p class="muted">
           Already have an account?
-          <a href="login.html">Login</a>
-        </p>
-
-        <p class="muted" style="margin-top: 14px; font-size: 13px;">
-          Note: registration creates <b>staff</b> users. Admin role is managed by the admin endpoint.
+          <a href="login.html" style="color: var(--primary); font-weight: 600; text-decoration: none;">Sign In</a>
         </p>
       </div>
     </div>
+  </div>
 
-    <script src="js/app.js?v=20260321"></script>
-    <script>
-      const form = document.getElementById('registerForm');
-      const btn = document.getElementById('registerBtn');
-      const errorEl = document.getElementById('error');
+  <script src="js/app.js?v=20260321"></script>
+  <script>
+    lucide.createIcons();
+    const form = document.getElementById('registerForm');
+    const btn = document.getElementById('registerBtn');
+    const errorEl = document.getElementById('error');
+    const successEl = document.getElementById('success');
 
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        errorEl.style.display = 'none';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.style.display = 'none';
+      successEl.style.display = 'none';
 
-        const full_name = document.getElementById('full_name').value.trim();
-        const email = document.getElementById('email').value.trim();
-        const password = document.getElementById('password').value;
+      const full_name = document.getElementById('full_name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
 
-        btn.disabled = true;
-        try {
-          await apiFetch('auth/register', {
-            method: 'POST',
-            body: { full_name, email, password }
-          });
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loader"></span> Creating...';
+
+      try {
+        await apiFetch('auth/register', {
+          method: 'POST',
+          body: { full_name, email, password }
+        });
+        successEl.textContent = 'Account created! Redirecting to login...';
+        successEl.style.display = 'block';
+        setTimeout(() => {
           window.location.href = 'login.html';
-        } catch (err) {
-          setError(errorEl, err.message || 'Registration failed');
-          errorEl.style.display = 'block';
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    </script>
-  </body>
-</html>
+        }, 2000);
+      } catch (err) {
+        setError(errorEl, err.message || 'Registration failed');
+        errorEl.style.display = 'block';
+        btn.innerHTML = 'Create Account <i data-lucide="check-circle-2" style="width: 18px; height: 18px;"></i>';
+        lucide.createIcons();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
 
+</html>

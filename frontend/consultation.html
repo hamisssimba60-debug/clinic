@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Consultation - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: transparent;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .consult-tab-content {
+      display: none;
+      padding-top: 24px;
+    }
+    .consult-tab-content.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+      </nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-navbar">
+        <div>
+          <h1 id="pageTitle" style="font-size: 1.5rem; font-weight: 700; color: var(--text-main);">Clinical Consultation</h1>
+          <p id="pageSubtitle" class="muted" style="font-size: 0.875rem;">Medical examination and diagnosis portal.</p>
+        </div>
+        <div class="user-profile">
+          <div style="text-align: right;">
+            <p id="userName" style="font-size: 0.875rem; font-weight: 600; color: var(--text-main);">Loading...</p>
+            <p id="userRole" class="muted" style="font-size: 0.75rem; font-weight: 500;"></p>
+          </div>
+          <div id="userAvatar" class="avatar">A</div>
+        </div>
+      </header>
+
+      <!-- Queue Selection State -->
+      <div id="queueSelectionState" style="display: none;">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 1.125rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="users" style="width: 20px; color: var(--primary);"></i>
+              Patients Awaiting Consultation
+            </h3>
+            <button class="btn-outline" onclick="loadQueue()" style="padding: 6px 12px; font-size: 0.8rem;">
+              <i data-lucide="refresh-cw" style="width: 14px; height: 14px; display: inline-block;"></i> Refresh
+            </button>
+          </div>
+          <div id="myQueueList">
+            <div class="empty-state">
+              <i data-lucide="loader" style="width: 32px; height: 32px;"></i>
+              <p>Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Consultation State -->
+      <div id="activeConsultationState" style="display: none; grid-template-columns: 320px 1fr; gap: 32px; align-items: start;">
+        <!-- Left: Patient Summary Card -->
+        <aside class="sidebar-right" style="position: sticky; top: 32px;">
+          <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 24px;">
+            <div style="background: var(--gradient-header); padding: 32px 24px; text-align: center; border-bottom: 2px solid var(--sidebar-active-bg);">
+              <div id="patientAvatar" style="width: 80px; height: 80px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 2rem; font-weight: 700; color: var(--primary); box-shadow: var(--shadow-sm); border: 4px solid white;">
+                ?
+              </div>
+              <h2 id="patientName" style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Loading...</h2>
+              <p id="patientMeta" class="muted" style="font-size: 0.875rem;">MRN: -- | --</p>
+            </div>
+            <div style="padding: 24px;">
+              <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div>
+                  <p class="muted" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Insurance</p>
+                  <span id="patientInsurance" class="badge" style="background:#f1f5f9; color:#64748b;">None</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vitals Card -->
+          <div class="card" id="vitalsCard" style="display: block; border-left: 4px solid var(--primary);">
+            <h3 style="font-size: 0.875rem; font-weight: 700; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary);">Patient Vitals</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div class="vital-item">
+                <span class="muted" style="font-size: 0.7rem;">Temp</span>
+                <div id="v_temp" style="font-weight: 700; font-size: 1.1rem;">--</div>
+              </div>
+              <div class="vital-item">
+                <span class="muted" style="font-size: 0.7rem;">Weight</span>
+                <div id="v_weight" style="font-weight: 700; font-size: 1.1rem;">--</div>
+              </div>
+              <div class="vital-item">
+                <span class="muted" style="font-size: 0.7rem;">BP</span>
+                <div id="v_bp" style="font-weight: 700; font-size: 1.1rem;">--</div>
+              </div>
+              <div class="vital-item">
+                <span class="muted" style="font-size: 0.7rem;">Pulse</span>
+                <div id="v_pulse" style="font-weight: 700; font-size: 1.1rem;">--</div>
+              </div>
+              <div class="vital-item">
+                <span class="muted" style="font-size: 0.7rem;">SPO2</span>
+                <div id="v_spo2" style="font-weight: 700; font-size: 1.1rem;">--</div>
+              </div>
+            </div>
+            <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+              <span class="muted" style="font-size: 0.7rem;">Triage Notes</span>
+              <p id="v_notes" style="font-size: 0.85rem; margin-top: 4px; color: var(--text-main); font-style: italic;">No notes from triage.</p>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right: Consultation Panel -->
+        <section class="card" style="min-height: 600px;">
+          <div style="display: flex; border-bottom: 1px solid var(--border);">
+            <button class="tab-btn active" data-tab="diagnosis">Examination & Diagnosis</button>
+            <button class="tab-btn" data-tab="vitals">Vitals</button>
+            <button class="tab-btn" data-tab="prescription">Prescription</button>
+            <button class="tab-btn" data-tab="lab">Lab Orders</button>
+            <button class="tab-btn" data-tab="services">Other Services</button>
+          </div>
+
+          <!-- Tab Content: Diagnosis -->
+          <div id="diagnosis" class="consult-tab-content active">
+            <div class="form-group">
+              <label>Presenting Complaints & History</label>
+              <textarea id="clinical_notes" rows="6" placeholder="Document patient's symptoms and history..."></textarea>
+            </div>
+            <div class="form-group" style="margin-top: 24px;">
+              <label>Diagnosis / Assessment</label>
+              <textarea id="diagnosis_text" rows="3" placeholder="Final or differential diagnosis..."></textarea>
+            </div>
+            <div id="outcome_section" class="form-group" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border);">
+              <label>Treatment Outcome</label>
+              <div style="display: flex; gap: 16px; margin-top: 8px;">
+                <label><input type="radio" name="outcome" value="Treated" checked /> Treated (Discharged/Follow-up)</label>
+                <label><input type="radio" name="outcome" value="Referred" /> Referred (Transferred to another facility)</label>
+              </div>
+              
+              <div style="margin-top: 16px; padding: 12px; background: #f0f9ff; border-radius: 8px; border: 1px solid #bae6fd;">
+                <label style="color: #0369a1; font-weight: 700;">Forward Patient To:</label>
+                <div style="display: flex; gap: 20px; margin-top: 8px;">
+                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="send_to_lab" style="width: 18px; height: 18px;" /> Laboratory
+                  </label>
+                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="send_to_pharmacy" style="width: 18px; height: 18px;" /> Pharmacy
+                  </label>
+                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="send_to_cashier" style="width: 18px; height: 18px;" /> Billing
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab Content: Vitals -->
+          <div id="vitals" class="consult-tab-content">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Temperature (°C)</label>
+                <input type="number" step="0.1" id="vitals_temp" placeholder="e.g. 37.0" />
+              </div>
+              <div class="form-group">
+                <label>Weight (kg)</label>
+                <input type="number" step="0.1" id="vitals_weight" placeholder="e.g. 70" />
+              </div>
+              <div class="form-group">
+                <label>BP Systolic (mmHg)</label>
+                <input type="number" id="vitals_bps" placeholder="e.g. 120" />
+              </div>
+              <div class="form-group">
+                <label>BP Diastolic (mmHg)</label>
+                <input type="number" id="vitals_bpd" placeholder="e.g. 80" />
+              </div>
+              <div class="form-group">
+                <label>Pulse Rate (bpm)</label>
+                <input type="number" id="vitals_pulse" placeholder="e.g. 72" />
+              </div>
+              <div class="form-group">
+                <label>SPO2 (%)</label>
+                <input type="number" id="vitals_spo2" placeholder="e.g. 98" />
+              </div>
+            </div>
+            <div class="form-group" style="margin-top: 16px;">
+              <label>Notes</label>
+              <textarea id="vitals_notes" rows="2" placeholder="Any additional vitals notes..."></textarea>
+            </div>
+            <div style="margin-top: 16px;">
+              <button class="btn-outline" type="button" onclick="saveVitals()">Save Vitals Update</button>
+            </div>
+          </div>
+
+          <!-- Tab Content: Prescription -->
+          <div id="prescription" class="consult-tab-content">
+            <div id="prescList" style="margin-bottom: 24px;">
+              <p class="muted">No drugs prescribed yet.</p>
+            </div>
+            <div style="background: #f9fafb; padding: 16px; border-radius: 8px;">
+              <h4 style="font-size: 0.875rem; margin-bottom: 12px;">Add Medication</h4>
+              <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                <input list="drugList" type="text" id="drug_name" placeholder="Drug Name (e.g. Paracetamol)" />
+                <datalist id="drugList"></datalist>
+                <input type="text" id="dosage" placeholder="Dosage (e.g. 500mg)" />
+                <input type="number" id="drug_qty" placeholder="Qty" value="1" />
+              </div>
+              <input type="text" id="instructions" placeholder="Special Instructions (e.g. 1x3 for 5 days)" style="width: 100%; margin-bottom: 12px;" />
+              <button type="button" class="btn-outline" onclick="addPrescriptionRow()" style="width: 100%;">Add to List</button>
+            </div>
+          </div>
+
+          <!-- Tab Content: Services -->
+          <div id="services" class="consult-tab-content">
+            <div id="servicesList" style="margin-bottom: 24px;">
+              <p class="muted">No additional services added.</p>
+            </div>
+            <div style="background: #f9fafb; padding: 16px; border-radius: 8px;">
+              <h4 style="font-size: 0.875rem; margin-bottom: 12px;">Add Service / Procedure</h4>
+              <select id="service_select" style="width: 100%; margin-bottom: 12px;">
+                <option value="">Select a service...</option>
+              </select>
+              <button type="button" class="btn-outline" onclick="addServiceRow()" style="width: 100%;">Add Service</button>
+            </div>
+          </div>
+          <div id="lab" class="consult-tab-content">
+            <div id="pastLabSection"></div>
+            <div id="labList" style="margin-bottom: 24px;">
+              <p class="muted">No new laboratory tests ordered yet.</p>
+            </div>
+            <div style="background: #f9fafb; padding: 16px; border-radius: 8px;">
+              <h4 style="font-size: 0.875rem; margin-bottom: 12px;">Order Test</h4>
+              <input type="text" id="test_name" placeholder="Test Name (e.g. Full Blood Picture, Malaria mRDT)" style="width: 100%; margin-bottom: 12px;" />
+              <button type="button" class="btn-outline" onclick="addLabOrderRow()" style="width: 100%;">Add Test</button>
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px;">
+            <button class="btn-outline" onclick="window.location.href='queue.html'">Back to Queue</button>
+            <button class="btn-primary" onclick="finalizeConsultation()" id="saveBtn" style="padding: 12px 32px;">Finalize & Save</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js?v=20260321"></script>
+  <script>
+    lucide.createIcons();
+    const urlParams = new URLSearchParams(window.location.search);
+    const patientId = urlParams.get('patient_id');
+    const queueId = urlParams.get('queue_id');
+
+    let currentPatient = null;
+    let visitId = null;
+    const prescriptions = [];
+    const labOrders = [];
+    const billableServices = [];
+
+    // Tab Toggling logic
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.consult-tab-content');
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tabId = btn.getAttribute('data-tab');
+        tabBtns.forEach(b => b.classList.remove('active'));
+        tabContents.forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+      });
+    });
+
+    async function initConsultation() {
+      try {
+        const me = await requireAuth();
+        applyRolePermissions(me);
+        document.getElementById('userName').textContent = me.full_name;
+        document.getElementById('userRole').textContent = formatRole(me.role);
+        document.getElementById('userAvatar').textContent = me.full_name.charAt(0).toUpperCase();
+
+        if (!patientId) {
+          // If no patient selected, show the queue!
+          document.getElementById('queueSelectionState').style.display = 'block';
+          document.getElementById('pageTitle').textContent = 'My Consultations';
+          document.getElementById('pageSubtitle').textContent = 'Select a patient from the queue to sub-consult';
+          await loadQueue();
+          return;
+        }
+
+        // Show active consultation
+        document.getElementById('activeConsultationState').style.display = 'grid';
+
+        const res = await apiFetch(`patients/${patientId}`);
+        currentPatient = res.patient;
+        renderPatientSummary();
+
+        let existingVisitId = urlParams.get('visit_id');
+
+        // If no visit_id in URL, try to find the latest active visit for this patient
+        if (!existingVisitId) {
+          try {
+            const vList = await apiFetch(`visits?patient_id=${patientId}`);
+            if (vList.ok && vList.visits && vList.visits.length > 0) {
+              existingVisitId = vList.visits[0].id;
+            }
+          } catch (e) { console.warn('Could not fetch latest visits', e); }
+        }
+
+        if (existingVisitId) {
+          visitId = existingVisitId;
+          const vres = await apiFetch(`visits/${visitId}`);
+          if (vres.ok && vres.visit) {
+            renderVitals(vres.visit);
+            
+            // Auto-check cashier if it's a cash patient
+            if (currentPatient && (!currentPatient.insurance_type || currentPatient.insurance_type.toLowerCase() === 'none')) {
+               document.getElementById('send_to_cashier').checked = true;
+            }
+            
+            if (vres.visit.clinical_notes) document.getElementById('clinical_notes').value = vres.visit.clinical_notes;
+            
+            // Clean up the "[Outcome: X]" from the end if it exists
+            let diagText = vres.visit.diagnosis || '';
+            const matchOutcome = diagText.match(/\[Outcome: (.*?)\]$/);
+            if (matchOutcome) {
+              const outcomeVal = matchOutcome[1];
+              const rb = document.querySelector(`input[name="outcome"][value="${outcomeVal}"]`);
+              if (rb) rb.checked = true;
+              diagText = diagText.replace(/\n\n\[Outcome: (.*?)\]$/, '');
+            }
+            document.getElementById('diagnosis_text').value = diagText;
+          }
+          
+          // Fetch past lab orders/results
+          try {
+            const loRes = await apiFetch(`lab-orders?visit_id=${visitId}`);
+            if (loRes.ok && loRes.lab_orders && loRes.lab_orders.length > 0) {
+              renderPastLabResults(loRes.lab_orders);
+            }
+          } catch(e) { console.error('Could not fetch lab orders', e) }
+        } else {
+          // Start a new visit recording only if one doesn't exist
+          const vres = await apiFetch('visits', {
+              method: 'POST',
+              body: {
+                  patient_id: patientId,
+                  reason_for_visit: 'General Consultation'
+              }
+          });
+          visitId = vres.id;
+        }
+
+        // Update queue to in_progress
+        if (queueId) {
+          await apiFetch(`queue/${queueId}`, {
+            method: 'PATCH',
+            body: { status: 'in_progress' }
+          });
+        }
+
+        // Fetch drug stock for datalist
+        try {
+          const drugsRes = await apiFetch('drug-stock');
+          if (drugsRes.ok) {
+            const dl = document.getElementById('drugList');
+            dl.innerHTML = drugsRes.drugs.map(d => `<option value="${d.drug_name}">${d.drug_name} (${d.quantity_in_stock} in stock)</option>`).join('');
+          }
+        } catch (e) {
+          console.warn('Could not fetch drug stock.', e);
+        }
+
+        // Fetch services for dropdown
+        try {
+          const sRes = await apiFetch('services');
+          if (sRes.ok) {
+            const sel = document.getElementById('service_select');
+            sel.innerHTML = '<option value="">Select a service...</option>' + 
+              sRes.services.map(s => `<option value="${s.id}" data-price="${s.price}">${s.name} - TSh ${parseFloat(s.price).toLocaleString()}</option>`).join('');
+          }
+        } catch (e) { console.error('Failed to load services', e); }
+
+      } catch (err) {
+        console.error(err);
+        alert('Session Error: ' + err.message);
+      }
+    }
+
+    initConsultation();
+
+    async function loadQueue() {
+      const container = document.getElementById('myQueueList');
+      try {
+        const res = await apiFetch('doctors/active', { method: 'GET' });
+        const waiting = res.waiting_patients || [];
+
+        if (waiting.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state" style="padding: 40px; text-align: center;">
+              <i data-lucide="check-circle" style="width: 48px; height: 48px; color: var(--primary); margin-bottom: 16px; opacity: 0.8;"></i>
+              <p style="font-weight: 700; font-size: 1.125rem;">No Patients Waiting!</p>
+              <p class="muted" style="font-size: 0.875rem;">Your queue is currently empty.</p>
+            </div>`;
+        } else {
+          container.innerHTML = waiting.map(w => `
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--border); transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+              <div style="display: flex; align-items: center; gap: 16px; flex: 1;">
+                <div style="width: 48px; height: 48px; background: #eff6ff; color: #2563eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0;">
+                  ${w.first_name.charAt(0)}${w.last_name.charAt(0)}
+                </div>
+                <div>
+                  <div style="font-weight: 700; font-size: 1.05rem;">${w.first_name} ${w.last_name}</div>
+                  <div class="muted" style="font-size: 0.8rem; margin-top: 2px;">
+                    MRN: <span style="font-weight: 600;">${w.patient_no}</span> | 
+                    Sex: ${w.sex || 'Unknown'} | 
+                    Insurance: ${w.insurance_type || 'Cash'}
+                  </div>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px;">
+                 <div style="text-align: right;">
+                    <span class="badge ${w.priority === 'emergency' ? 'badge-danger' : w.priority === 'urgent' ? 'badge-warning' : 'badge-primary'}" style="${w.priority === 'emergency' ? 'background:#fee2e2;color:#dc2626;' : w.priority === 'urgent' ? '' : 'background:#f1f5f9;color:#64748b;'}">${w.priority.toUpperCase()}</span>
+                    <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 6px;">Wait time: ${(new Date() - new Date(w.created_at)) > 3600000 ? Math.floor((new Date() - new Date(w.created_at))/3600000) + ' hrs' : Math.floor((new Date() - new Date(w.created_at))/60000) + ' min'}</div>
+                 </div>
+                 <a href="consultation.html?patient_id=${w.patient_id}&queue_id=${w.queue_id}&visit_id=${w.visit_id || ''}" class="btn-primary" style="text-decoration: none; padding: 8px 16px; font-size: 0.875rem;">Consult</a>
+              </div>
+            </div>
+          `).join('');
+        }
+        lucide.createIcons();
+      } catch (err) {
+        console.error('Queue load failed:', err);
+        container.innerHTML = `
+          <div class="empty-state">
+            <p class="muted">Could not load queue</p>
+          </div>`;
+      }
+    }
+
+    function renderVitals(visit) {
+      if (visit) {
+        document.getElementById('vitalsCard').style.display = 'block';
+        document.getElementById('v_temp').textContent = visit.temperature_c ? visit.temperature_c + '°C' : '--';
+        document.getElementById('v_weight').textContent = visit.weight_kg ? visit.weight_kg + 'kg' : '--';
+        document.getElementById('v_bp').textContent = (visit.bp_systolic || '--') + '/' + (visit.bp_diastolic || '--');
+        document.getElementById('v_pulse').textContent = visit.pulse_rate ? visit.pulse_rate + ' bpm' : '--';
+        document.getElementById('v_spo2').textContent = visit.spo2 ? visit.spo2 + '%' : '--';
+        document.getElementById('v_notes').textContent = visit.triage_notes || 'No triage notes.';
+        
+        // Populate vitals form
+        document.getElementById('vitals_temp').value = visit.temperature_c || '';
+        document.getElementById('vitals_weight').value = visit.weight_kg || '';
+        document.getElementById('vitals_bps').value = visit.bp_systolic || '';
+        document.getElementById('vitals_bpd').value = visit.bp_diastolic || '';
+        document.getElementById('vitals_pulse').value = visit.pulse_rate || '';
+        document.getElementById('vitals_spo2').value = visit.spo2 || '';
+        document.getElementById('vitals_notes').value = visit.triage_notes || '';
+      }
+    }
+
+    async function saveVitals() {
+      if (!visitId) return alert('No visit ID to update.');
+      const btn = event.target;
+      const oldText = btn.textContent;
+      btn.textContent = 'Saving...';
+      btn.disabled = true;
+
+      const payload = {};
+      const t = document.getElementById('vitals_temp').value; if(t) payload.temperature_c = t;
+      const w = document.getElementById('vitals_weight').value; if(w) payload.weight_kg = w;
+      const bps = document.getElementById('vitals_bps').value; if(bps) payload.bp_systolic = bps;
+      const bpd = document.getElementById('vitals_bpd').value; if(bpd) payload.bp_diastolic = bpd;
+      const pr = document.getElementById('vitals_pulse').value; if(pr) payload.pulse_rate = pr;
+      const sp = document.getElementById('vitals_spo2').value; if(sp) payload.spo2 = sp;
+      const n = document.getElementById('vitals_notes').value; if(n) payload.triage_notes = n;
+
+      try {
+        await apiFetch(`visits/${visitId}`, {
+          method: 'PATCH',
+          body: payload
+        });
+        const vres = await apiFetch(`visits/${visitId}`);
+        if(vres.ok && vres.visit) renderVitals(vres.visit);
+        alert('Vitals updated!');
+      } catch (e) {
+        alert('Failed to save vitals: ' + e.message);
+      } finally {
+        btn.textContent = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    function renderPatientSummary() {
+      const p = currentPatient;
+      document.getElementById('patientName').textContent = `${p.first_name} ${p.last_name}`;
+      document.getElementById('patientAvatar').textContent = p.first_name.charAt(0).toUpperCase();
+      document.getElementById('patientMeta').textContent = `MRN: ${p.patient_no} | ${p.sex}`;
+      const ins = document.getElementById('patientInsurance');
+      ins.textContent = p.insurance_type || 'None (Cash)';
+      ins.style.background = p.insurance_type === 'NHIF' ? 'var(--sidebar-active-bg)' : '#f1f5f9';
+      ins.style.color = p.insurance_type === 'NHIF' ? 'var(--primary)' : '#64748b';
+      ins.style.border = `1px solid ${p.insurance_type === 'NHIF' ? 'var(--primary)' : 'var(--border)'}`;
+    }
+
+    function addPrescriptionRow() {
+      const drug = document.getElementById('drug_name').value.trim();
+      const dosage = document.getElementById('dosage').value.trim();
+      const qty = document.getElementById('drug_qty').value;
+      const instr = document.getElementById('instructions').value.trim();
+
+      if (!drug) return;
+      prescriptions.push({ drug_name: drug, dosage, quantity: qty, instructions: instr });
+      
+      document.getElementById('drug_name').value = '';
+      document.getElementById('dosage').value = '';
+      document.getElementById('drug_qty').value = '1';
+      document.getElementById('instructions').value = '';
+      document.getElementById('send_to_pharmacy').checked = true; // Auto-check send to pharmacy
+      
+      renderPrescriptions();
+    }
+
+    function renderPrescriptions() {
+      const container = document.getElementById('prescList');
+      if (prescriptions.length === 0) {
+        container.innerHTML = '<p class="muted">No drugs prescribed yet.</p>';
+        return;
+      }
+      container.innerHTML = `<ul style="list-style:none; padding:0;">${prescriptions.map((p, i) => `
+        <li style="padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:700;">${p.drug_name} ${p.dosage}</div>
+            <div class="muted" style="font-size:0.75rem;">Qty: ${p.quantity} | ${p.instructions}</div>
+          </div>
+          <button onclick="prescriptions.splice(${i},1); renderPrescriptions();" class="muted" style="background:none; border:none; color:red; cursor:pointer;">Remove</button>
+        </li>
+      `).join('')}</ul>`;
+    }
+
+
+
+    function addLabOrderRow() {
+      const test = document.getElementById('test_name').value.trim();
+      if (!test) return;
+      labOrders.push({ test_name: test });
+      document.getElementById('test_name').value = '';
+      document.getElementById('send_to_lab').checked = true; // Auto-check send to lab
+      renderLabOrders();
+    }
+
+    function renderLabOrders() {
+      const container = document.getElementById('labList');
+      if (labOrders.length === 0) {
+        container.innerHTML = '<p class="muted">No new laboratory tests ordered.</p>';
+        return;
+      }
+      container.innerHTML = `<ul style="list-style:none; padding:0;">${labOrders.map((l, i) => `
+        <li style="padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-weight:700;">${l.test_name}</div>
+          <button onclick="labOrders.splice(${i},1); renderLabOrders();" class="muted" style="background:none; border:none; color:red; cursor:pointer;">Remove</button>
+        </li>
+      `).join('')}</ul>`;
+    }
+
+    function addServiceRow() {
+      const sel = document.getElementById('service_select');
+      const sid = sel.value;
+      if (!sid) return;
+      const opt = sel.options[sel.selectedIndex];
+      const name = opt.text.split(' - ')[0];
+      const price = opt.dataset.price;
+      
+      billableServices.push({ service_id: sid, name, price });
+      document.getElementById('send_to_cashier').checked = true; // Auto-check send to cashier
+      renderServices();
+    }
+
+    function renderServices() {
+      const container = document.getElementById('servicesList');
+      if (billableServices.length === 0) {
+        container.innerHTML = '<p class="muted">No additional services added.</p>';
+        return;
+      }
+      container.innerHTML = `<ul style="list-style:none; padding:0;">${billableServices.map((s, i) => `
+        <li style="padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:700;">${s.name}</div>
+            <div class="muted" style="font-size:0.75rem;">TSh ${parseFloat(s.price).toLocaleString()}</div>
+          </div>
+          <button onclick="billableServices.splice(${i},1); renderServices();" class="muted" style="background:none; border:none; color:red; cursor:pointer;">Remove</button>
+        </li>
+      `).join('')}</ul>`;
+    }
+
+    function renderPastLabResults(orders) {
+      if (!orders.length) return;
+      const pastContainer = document.getElementById('pastLabSection');
+      
+      const html = orders.map(o => {
+        let resHtml = '';
+        if (o.status === 'completed' && o.result) {
+          resHtml = `<div style="background:#f0f9ff; padding:12px; border-radius:4px; margin-top:8px;">
+            <strong style="font-size:0.875rem;">Results:</strong>
+            <p style="font-size:0.875rem; margin-top:4px;">${o.result.result_text || 'No text'}</p>
+            ${o.result.result_value ? `<div><span class="muted" style="font-size:0.75rem;">Value:</span> <span style="font-size:0.875rem; font-weight:600;">${o.result.result_value} ${o.result.reference_range ? `(Ref: ${o.result.reference_range})` : ''}</span></div>` : ''}
+            ${Number(o.result.is_abnormal) === 1 ? `<div style="color:red; font-size:0.75rem; font-weight:700;">ABNORMAL</div>` : ''}
+          </div>`;
+        } else {
+          resHtml = `<div style="margin-top:8px; display:inline-block;" class="badge badge-warning">${o.status}</div>`;
+        }
+        
+        return `<li style="padding:16px; border:1px solid var(--border); border-left:4px solid var(--primary); border-radius:8px; margin-bottom:12px;">
+          <div style="font-weight:700;">${o.test_name} <span style="font-size:0.75rem; font-weight:400;" class="muted">(Ordered: ${o.created_at})</span></div>
+          ${resHtml}
+        </li>`;
+      }).join('');
+      
+      pastContainer.innerHTML = `<h4 style="font-size:0.875rem; margin-bottom:12px;">Past/Completed Tests</h4><ul style="list-style:none; padding:0;">${html}</ul><hr style="margin:24px 0;" />`;
+    }
+
+    async function finalizeConsultation() {
+      const notes = document.getElementById('clinical_notes').value.trim();
+      const diag = document.getElementById('diagnosis_text').value.trim();
+      
+      // Auto-add any text left in the input boxes
+      const pendingTest = document.getElementById('test_name').value.trim();
+      if (pendingTest) {
+        labOrders.push({ test_name: pendingTest });
+        document.getElementById('test_name').value = '';
+      }
+      const pendingDrug = document.getElementById('drug_name').value.trim();
+      if (pendingDrug) {
+        addPrescriptionRow(); // This function handles drug, dosage, qty, etc.
+      }
+
+      if (!notes) { alert('Please enter clinical notes.'); return; }
+      
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const outcomeEl = document.querySelector('input[name="outcome"]:checked');
+      const outcome = outcomeEl ? outcomeEl.value : 'Treated';
+      const finalDiag = diag ? `${diag}\n\n[Outcome: ${outcome}]` : `[Outcome: ${outcome}]`;
+
+      try {
+        // 1. Update Visit details
+        await apiFetch(`visits/${visitId}`, {
+          method: 'PATCH',
+          body: { clinical_notes: notes, diagnosis: finalDiag }
+        });
+
+        // 2. Submit Prescriptions
+        for (const p of prescriptions) {
+          await apiFetch('prescriptions', {
+            method: 'POST',
+            body: { ...p, visit_id: visitId, patient_id: patientId }
+          });
+        }
+
+        // 3. Submit Lab Orders
+        console.log('Submitting lab orders:', labOrders);
+        for (const l of labOrders) {
+          const loRes = await apiFetch('lab-orders', {
+            method: 'POST',
+            body: { ...l, visit_id: visitId, patient_id: patientId }
+          });
+          if (loRes.ok && loRes.id) {
+             console.log('Lab order created:', loRes.id);
+          }
+        }
+
+        // 4. Create Bill / Invoice
+        const billItems = [];
+        // Add consultation (default service if found)
+        billItems.push({ description: 'General Consultation', amount: 10000, quantity: 1, item_type: 'consultation' });
+        
+        // Add labs
+        for (const lo of labOrders) {
+           billItems.push({ description: `Lab Test: ${lo.test_name}`, amount: 5000, quantity: 1, item_type: 'lab' });
+        }
+        
+        // Add prescriptions
+        for (const pr of prescriptions) {
+           billItems.push({ description: `Medicine: ${pr.drug_name}`, amount: 2000, quantity: pr.quantity, item_type: 'pharmacy' });
+        }
+
+        // Add extra services
+        for (const s of billableServices) {
+           billItems.push({ description: s.name, amount: s.price, quantity: 1, item_type: 'procedure' });
+        }
+
+        const totalBill = billItems.reduce((acc, it) => acc + (it.amount * it.quantity), 0);
+        await apiFetch('bills', {
+           method: 'POST',
+           body: {
+             patient_id: patientId,
+             visit_id: visitId,
+             total_amount: totalBill,
+             items: billItems
+           }
+        });
+
+        // 5. Update Queue Status and Move to next departments
+        if (queueId) {
+          // Mark current queue as completed
+          await apiFetch(`queue/${queueId}`, {
+            method: 'PATCH',
+            body: { status: 'completed' }
+          });
+
+          // Create new queue entry for Lab if requested
+          if (document.getElementById('send_to_lab').checked) {
+            await apiFetch('queue', {
+              method: 'POST',
+              body: {
+                patient_id: patientId,
+                visit_id: visitId,
+                department: 'lab',
+                priority: 'normal',
+                notes: 'Lab tests ordered by doctor.'
+              }
+            });
+          }
+
+          // Create new queue entry for Pharmacy if requested
+          if (document.getElementById('send_to_pharmacy').checked) {
+            await apiFetch('queue', {
+              method: 'POST',
+              body: {
+                patient_id: patientId,
+                visit_id: visitId,
+                department: 'pharmacy',
+                priority: 'normal',
+                notes: 'Prescription pending dispensing.'
+              }
+            });
+          }
+
+          // Create new queue entry for Cashier if requested
+          if (document.getElementById('send_to_cashier').checked) {
+            await apiFetch('queue', {
+              method: 'POST',
+              body: {
+                patient_id: patientId,
+                visit_id: visitId,
+                department: 'cashier',
+                priority: 'normal',
+                notes: 'Consultation finished, pending payment.'
+              }
+            });
+          }
+        }
+
+        alert('Consultation saved successfully!');
+        window.location.href = 'queue.html';
+
+      } catch (err) {
+        alert('Failed to save: ' + err.message);
+        btn.disabled = false;
+        btn.textContent = 'Finalize & Save';
+      }
+    }
+
+    initConsultation();
+  </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>User Management - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); 
+      z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+    }
+    .share-options {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px;
+    }
+    .share-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px;
+      border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: all 0.2s;
+      background: white; color: var(--text-main); font-weight: 600;
+    }
+    .share-btn:hover { background: var(--sidebar-active-bg); border-color: var(--primary); color: var(--primary); }
+    .share-btn i { width: 24px; height: 24px; }
+  </style>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-navbar">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 700; color: var(--text-main);">User Management</h1>
+          <p class="muted" style="font-size: 0.875rem;">Manage clinic staff accounts and roles.</p>
+        </div>
+        <div class="user-profile">
+          <div style="text-align: right;">
+            <p id="userName" style="font-size: 0.875rem; font-weight: 600; color: var(--text-main);">Loading...</p>
+            <p id="userRole" class="muted" style="font-size: 0.75rem; font-weight: 500;"></p>
+          </div>
+          <div id="userAvatar" class="avatar">A</div>
+        </div>
+      </header>
+
+      <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; align-items: start;">
+        <!-- Left: User Form -->
+        <section class="card">
+          <h3 id="formTitle" style="font-size: 1.125rem; font-weight: 700; margin-bottom: 24px;">Add New User</h3>
+          <form id="userForm">
+            <input type="hidden" id="userId" />
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" id="full_name" placeholder="John Doe" required />
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="email" placeholder="staff@clinic.com" required />
+              </div>
+              <div class="form-group">
+                <label>Phone Number</label>
+                <input type="tel" id="phone" placeholder="07XXXXXXXX" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Role</label>
+              <select id="role" required>
+                <option value="admin">Administrator</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="clinical">Clinical Officer</option>
+                <option value="lab">Lab Technician</option>
+                <option value="pharmacy">Pharmacist</option>
+                <option value="cashier">Cashier</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Password</label>
+              <input type="password" id="password" placeholder="Min 6 characters" />
+              <small class="muted" id="passHint">Leave blank if editing and keeping current.</small>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="status">
+                <option value="active">Active</option>
+                <option value="disabled">Disabled</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 24px;">
+              <button type="submit" id="saveBtn" class="btn-primary" style="flex: 1;">Save User</button>
+              <button type="button" id="cancelBtn" class="btn-outline" style="display:none;" onclick="resetForm()">Cancel</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Right: User Table -->
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <h3 style="font-size: 1.125rem; font-weight: 700;">Current Staff</h3>
+            <div style="position: relative; width: 180px;">
+              <i data-lucide="search" style="position: absolute; left: 10px; top: 10px; width: 14px; color: var(--text-muted);"></i>
+              <input type="text" id="userSearch" placeholder="Filter staff..." style="padding-left: 32px; height: 34px; font-size: 0.75rem; border-radius: 8px;" />
+            </div>
+          </div>
+          <div class="table-container">
+            <table id="userTable">
+              <thead>
+                <tr>
+                  <th>Staff Member</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="userBody">
+                <tr><td colspan="4" style="text-align:center;">Loading users...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Share Credentials Modal -->
+  <div id="shareModal" class="modal">
+    <div class="card" style="width: 100%; max-width: 440px;">
+      <h3 style="margin-bottom: 8px;">Account Created Successfully!</h3>
+      <p class="muted" style="font-size: 0.875rem;">Choose how to send the login credentials to <b><span id="shareUserName">--</span></b>.</p>
+      
+      <div id="tempPasswordInfo" style="margin-top: 16px; padding: 12px; background: var(--sidebar-active-bg); border-radius: 8px; border: 1px solid var(--primary);">
+        <p style="font-size: 0.75rem; font-weight: 700; color: var(--primary); text-transform: uppercase;">Login Credentials</p>
+        <p style="font-size: 0.875rem; margin-top: 4px;">Email: <b id="shareEmail">--</b></p>
+        <p style="font-size: 0.875rem;">Password: <b id="sharePass">--</b></p>
+      </div>
+
+      <div class="share-options">
+        <button class="share-btn" onclick="shareViaEmail()">
+          <i data-lucide="mail"></i>
+          <span>Email</span>
+        </button>
+        <button class="share-btn" onclick="shareViaSMS()">
+          <i data-lucide="message-square"></i>
+          <span>SMS</span>
+        </button>
+        <button class="share-btn" onclick="shareViaWhatsApp()">
+          <i data-lucide="message-circle"></i>
+          <span>WhatsApp</span>
+        </button>
+      </div>
+      
+      <button class="btn-outline" style="width:100%; margin-top: 20px;" onclick="closeShareModal()">Done</button>
+    </div>
+  </div>
+
+  <script src="js/app.js?v=20260321"></script>
+  <script>
+    lucide.createIcons();
+    const userForm = document.getElementById('userForm');
+    const userBody = document.getElementById('userBody');
+    let allUsers = [];
+    let lastCreatedCreds = null;
+
+    async function initUsers() {
+      try {
+        const me = await requireAuth();
+        applyRolePermissions(me);
+        if (document.getElementById('userName')) document.getElementById('userName').textContent = me.full_name;
+        if (document.getElementById('userRole')) document.getElementById('userRole').textContent = formatRole(me.role);
+        if (document.getElementById('userAvatar')) document.getElementById('userAvatar').textContent = me.full_name.charAt(0).toUpperCase();
+
+        loadUsers();
+      } catch (err) {
+        window.location.href = 'login.html';
+      }
+    }
+
+    // Real-time Search
+    document.getElementById('userSearch').addEventListener('input', debounce((e) => {
+      loadUsers(e.target.value.trim());
+    }, 500));
+
+    async function loadUsers(query = '') {
+      try {
+        const url = query ? `users?q=${encodeURIComponent(query)}` : 'users';
+        const res = await apiFetch(url);
+        allUsers = res.users || [];
+        userBody.innerHTML = allUsers.map((u, idx) => `
+          <tr>
+            <td>
+              <div style="font-weight: 600;">${u.full_name}</div>
+              <div class="muted" style="font-size: 0.75rem;">${u.email} ${u.phone ? '| '+u.phone : ''}</div>
+            </td>
+            <td><span class="badge" style="background:var(--sidebar-active-bg); color:var(--primary);">${formatRole(u.role)}</span></td>
+            <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status}</span></td>
+            <td>
+              <div style="display:flex; gap:8px;">
+                <button onclick="editUser(${idx})" class="btn-outline" style="padding: 4px 8px; font-size: 0.75rem;">Edit</button>
+                <button onclick="deleteUser(${u.id}, '${u.full_name.replace(/'/g, "\\'")}')" class="btn-outline" style="padding: 4px 8px; font-size: 0.75rem; color: #dc2626; border-color: #fee2e2;">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) { console.error(err); }
+    }
+
+    window.editUser = (idx) => {
+      const u = allUsers[idx];
+      document.getElementById('formTitle').textContent = 'Edit User';
+      document.getElementById('userId').value = u.id;
+      document.getElementById('full_name').value = u.full_name;
+      document.getElementById('email').value = u.email;
+      document.getElementById('phone').value = u.phone || '';
+      document.getElementById('role').value = u.role;
+      document.getElementById('status').value = u.status;
+      document.getElementById('password').value = '';
+      document.getElementById('cancelBtn').style.display = 'block';
+      document.getElementById('saveBtn').textContent = 'Update User';
+      window.scrollTo(0, 0);
+    };
+
+    window.deleteUser = async (id, name) => {
+      if (!confirm(`Are you sure you want to delete ${name}? This action cannot be undone.`)) return;
+      try {
+        const res = await apiFetch(`users/${id}`, { method: 'DELETE' });
+        if (res.deactivated) {
+          alert(res.message);
+        } else {
+          alert('User deleted successfully.');
+        }
+        loadUsers();
+      } catch (err) { alert(err.message); }
+    };
+
+    function resetForm() {
+      userForm.reset();
+      document.getElementById('formTitle').textContent = 'Add New User';
+      document.getElementById('userId').value = '';
+      document.getElementById('cancelBtn').style.display = 'none';
+      document.getElementById('saveBtn').textContent = 'Save User';
+    }
+
+    userForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const userId = document.getElementById('userId').value;
+      const saveBtn = document.getElementById('saveBtn');
+      const body = {
+        full_name: document.getElementById('full_name').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        role: document.getElementById('role').value,
+        status: document.getElementById('status').value
+      };
+      const pass = document.getElementById('password').value;
+      if (pass) body.password = pass;
+
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<i class="loader"></i> Saving...';
+
+      try {
+        if (userId) {
+          await apiFetch(`users/${userId}`, { method: 'PATCH', body });
+          alert('User updated successfully!');
+        } else {
+          if (!pass) throw new Error('Password required for new user');
+          await apiFetch('users', { method: 'POST', body });
+          
+          // Open share modal for new users
+          lastCreatedCreds = { ...body, password: pass };
+          openShareModal(lastCreatedCreds);
+        }
+        resetForm();
+        loadUsers();
+      } catch (err) { alert('Error: ' + err.message); }
+      finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = userId ? 'Update User' : 'Save User';
+      }
+    });
+
+    function openShareModal(creds) {
+      document.getElementById('shareUserName').textContent = creds.full_name;
+      document.getElementById('shareEmail').textContent = creds.email;
+      document.getElementById('sharePass').textContent = creds.password;
+      document.getElementById('shareModal').style.display = 'flex';
+      lucide.createIcons();
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareModal').style.display = 'none';
+      lastCreatedCreds = null;
+    }
+
+    function shareViaEmail() {
+      if (!lastCreatedCreds) return;
+      const subject = encodeURIComponent('Your Clinic HMIS Account Details');
+      const body = encodeURIComponent(`Hello ${lastCreatedCreds.full_name},\n\nYour account has been created on Clinic HMIS.\n\nEmail: ${lastCreatedCreds.email}\nPassword: ${lastCreatedCreds.password}\n\nLink: ${window.location.origin}`);
+      window.location.href = `mailto:${lastCreatedCreds.email}?subject=${subject}&body=${body}`;
+    }
+
+    function shareViaSMS() {
+      if (!lastCreatedCreds || !lastCreatedCreds.phone) return alert('No phone number provided');
+      const body = encodeURIComponent(`Clinic HMIS Account: ${lastCreatedCreds.email} Pass: ${lastCreatedCreds.password}`);
+      window.location.href = `sms:${lastCreatedCreds.phone}?body=${body}`;
+    }
+
+    function shareViaWhatsApp() {
+      if (!lastCreatedCreds || !lastCreatedCreds.phone) return alert('No phone number provided');
+      const text = encodeURIComponent(`*Clinic HMIS Account Details*\n\n*Email:* ${lastCreatedCreds.email}\n*Password:* ${lastCreatedCreds.password}`);
+      const phone = lastCreatedCreds.phone.replace(/^0/, '255'); // Assuming Tanzania default if starts with 0
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    }
+
+    initUsers();
+  </script>
+</body>
+</html>

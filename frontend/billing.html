@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Billing & Payments - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --primary: #0891b2; /* Cyan/Teal */
+      --primary-hover: #0e7490;
+      --secondary: #0d9488; /* Teal */
+    }
+    .billing-tabs {
+      display: flex; gap: 32px; border-bottom: 1px solid var(--border); margin-bottom: 32px;
+    }
+    .tab-item {
+      padding: 12px 4px; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s;
+    }
+    .tab-item.active {
+      color: var(--primary); border-bottom-color: var(--primary);
+    }
+    .billing-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 32px;
+    }
+    .payment-modal-body {
+      padding: 24px;
+    }
+    .receipt-container {
+      font-family: 'Courier New', Courier, monospace; padding: 40px; border: 1px dashed #ccc; width: 100%; max-width: 400px; margin: 0 auto; background: #fff; color: #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+      </nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-navbar" style="background: linear-gradient(135deg, #0891b2 0%, #0d9488 100%);">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 700;">Billing & Financials</h1>
+          <p class="muted" style="color: rgba(255,255,255,0.8) !important;">Manage invoices, payments, and clinic revenue.</p>
+        </div>
+        <div class="user-profile">
+          <div style="text-align: right;">
+            <p id="userName" style="font-size: 0.875rem; font-weight: 600;">Loading...</p>
+            <p id="userRole" class="muted" style="font-size: 0.75rem; font-weight: 500; color: rgba(255,255,255,0.7) !important;"></p>
+          </div>
+          <div id="userAvatar" class="avatar">A</div>
+        </div>
+      </header>
+
+      <!-- Revenue Summary -->
+      <div class="billing-grid">
+        <div class="card" style="border-left: 4px solid var(--primary);">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <p class="muted" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Today's Revenue</p>
+              <h2 id="todayRevenue" style="font-size: 1.75rem; font-weight: 800; margin-top: 4px;">0</h2>
+            </div>
+            <div style="width: 48px; height: 48px; background: #ecfeff; color: #0891b2; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+              <i data-lucide="banknote"></i>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--warning);">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <p class="muted" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Pending Invoices</p>
+              <h2 id="pendingBillsCount" style="font-size: 1.75rem; font-weight: 800; margin-top: 4px;">0</h2>
+            </div>
+            <div style="width: 48px; height: 48px; background: #fffbeb; color: #d97706; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+              <i data-lucide="clock"></i>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--success);">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <p class="muted" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Paid Today</p>
+              <h2 id="paidTodayCount" style="font-size: 1.75rem; font-weight: 800; margin-top: 4px;">0</h2>
+            </div>
+            <div style="width: 48px; height: 48px; background: #f0fdf4; color: #16a34a; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+              <i data-lucide="check-circle-2"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Billing Module -->
+      <section class="card">
+        <div class="billing-tabs">
+          <div class="tab-item active" data-tab="pending">Pending Bills</div>
+          <div class="tab-item" data-tab="paid">Payment History</div>
+          <div class="tab-item" data-tab="services">Services & Pricing</div>
+        </div>
+
+        <div id="pending" class="tab-content">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div style="position: relative; width: 300px;">
+              <i data-lucide="search" style="position: absolute; left: 12px; top: 10px; width: 18px; color: var(--text-muted);"></i>
+              <input type="text" id="billSearch" placeholder="Search bills..." style="padding-left: 40px;" />
+            </div>
+          </div>
+          <div class="table-container">
+            <table id="billsTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Patient</th>
+                  <th>Total Amount</th>
+                  <th>Balance</th>
+                  <th>Status</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="billsBody">
+                <tr><td colspan="6" style="text-align: center;">Loading bills...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="paid" class="tab-content" style="display: none;">
+          <div class="table-container">
+            <table id="paymentsTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Patient</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Ref No.</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsBody">
+                <tr><td colspan="6" style="text-align: center;">No payment history found.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="services" class="tab-content" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+             <h3>Service Catalog</h3>
+             <button class="btn-primary" onclick="openServiceModal()">Add New Service</button>
+          </div>
+          <div class="table-container">
+            <table id="servicesTable">
+              <thead>
+                <tr>
+                  <th>Service Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="servicesBody">
+                <tr><td colspan="4" style="text-align: center;">Loading services...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Payment Modal -->
+  <div id="paymentModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center; padding:20px;">
+    <div class="card" style="width:100%; max-width:500px;">
+      <h3 id="paymentModalTitle">Process Payment</h3>
+      <div id="paymentBillInfo" style="margin: 16px 0; padding: 16px; background: #f9fafb; border-radius: 8px;">
+        <p id="p_patientName" style="font-weight: 700;"></p>
+        <p id="p_billAmount" class="muted" style="font-size: 0.9rem;"></p>
+      </div>
+      <form id="paymentForm">
+        <input type="hidden" id="p_billId" />
+        <input type="hidden" id="p_patId" />
+        <div class="form-group">
+          <label>Amount to Pay</label>
+          <input type="number" id="p_amount" required step="0.01" />
+        </div>
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select id="p_method" required>
+            <option value="cash">Cash</option>
+            <option value="mpesa">Mobile Money (M-Pesa)</option>
+            <option value="card">Credit/Debit Card</option>
+            <option value="insurance">Insurance Claim</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Reference No. / Insurance Card No.</label>
+          <input type="text" id="p_ref" placeholder="Optional" />
+        </div>
+        <div style="margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px;">
+          <button type="button" class="btn-outline" onclick="closePaymentModal()">Cancel</button>
+          <button type="submit" class="btn-primary" style="padding: 10px 32px;">Confirm Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receiptModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1100; align-items:center; justify-content:center; padding:20px;">
+    <div class="card" style="width:100%; max-width:450px;">
+      <div id="receiptContent">
+         <!-- Receipt design goes here -->
+      </div>
+      <div style="margin-top: 24px; display: flex; justify-content: center; gap: 12px;">
+        <button class="btn-outline" onclick="closeReceiptModal()">Close</button>
+        <button class="btn-primary" onclick="window.print()">Print Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js?v=20260321"></script>
+  <script>
+    lucide.createIcons();
+    let currentUser = null;
+
+    async function initBilling() {
+      try {
+        currentUser = await requireAuth();
+        applyRolePermissions(currentUser);
+        document.getElementById('userName').textContent = currentUser.full_name;
+        document.getElementById('userRole').textContent = formatRole(currentUser.role);
+        document.getElementById('userAvatar').textContent = currentUser.full_name.charAt(0).toUpperCase();
+
+        loadSummary();
+        loadBills();
+        loadPayments();
+        loadServices();
+      } catch (err) {
+        window.location.href = 'login.html';
+      }
+    }
+
+    // Tab Toggling
+    const tabItems = document.querySelectorAll('.tab-item');
+    tabItems.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabItems.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+        document.getElementById(tab.dataset.tab).style.display = 'block';
+      });
+    });
+
+    async function loadSummary() {
+      try {
+        const res = await apiFetch('reports/summary');
+        document.getElementById('todayRevenue').textContent = formatMoney(res.today_revenue);
+        document.getElementById('pendingBillsCount').textContent = res.pending_bills;
+        // Mock paid today since we don't have it explicitly in summary
+        document.getElementById('paidTodayCount').textContent = Math.floor(res.today_revenue / 10000); 
+      } catch (err) { console.error(err); }
+    }
+
+    async function loadBills(q = '') {
+      const tbody = document.getElementById('billsBody');
+      try {
+        const res = await apiFetch('bills?status=pending' + (q ? `&q=${encodeURIComponent(q)}` : ''));
+        const bills = res.bills || [];
+        if (!bills.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No pending bills found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = bills.map(b => `
+          <tr>
+            <td>${new Date(b.created_at).toLocaleDateString()}</td>
+            <td>
+              <div style="font-weight: 700;">${b.first_name} ${b.last_name}</div>
+              <div class="muted" style="font-size: 0.75rem;">MRN: ${b.patient_no} | ${b.insurance_type}</div>
+            </td>
+            <td style="font-weight: 700;">${formatMoney(b.total_amount)}</td>
+            <td style="color: var(--error); font-weight: 700;">${formatMoney(b.balance)}</td>
+            <td><span class="badge badge-warning">PENDING</span></td>
+            <td style="text-align: right;">
+              <button class="btn-primary" onclick="openPaymentModal(${JSON.stringify(b).replace(/"/g, '&quot;')})" style="padding: 6px 12px; font-size: 0.75rem;">Pay Now</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">${err.message}</td></tr>`; }
+    }
+
+    async function loadPayments() {
+      const tbody = document.getElementById('paymentsBody');
+      try {
+        const res = await apiFetch('payments');
+        const payments = res.payments || [];
+        if (!payments.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No payment history found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = payments.map(p => `
+          <tr>
+            <td>${new Date(p.created_at).toLocaleString()}</td>
+            <td>${p.first_name} ${p.last_name}</td>
+            <td style="font-weight: 700; color: var(--success);">${formatMoney(p.amount)}</td>
+            <td style="text-transform: capitalize;">${p.payment_method}</td>
+            <td class="muted">${p.reference_no || '--'}</td>
+            <td style="text-align: right;">
+              <button class="btn-outline" onclick="showReceipt(${p.id})" style="padding: 4px 10px; font-size: 0.7rem;">Receipt</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) { console.error(err); }
+    }
+
+    async function loadServices() {
+      const tbody = document.getElementById('servicesBody');
+      try {
+        const res = await apiFetch('services');
+        const services = res.services || [];
+        tbody.innerHTML = services.map(s => `
+          <tr>
+            <td style="font-weight: 600;">${s.name}</td>
+            <td style="text-transform: capitalize;">${s.category}</td>
+            <td style="font-weight: 700;">${formatMoney(s.price)}</td>
+            <td style="text-align: right;">
+              <button class="btn-outline" style="padding: 4px 10px; font-size: 0.7rem;">Edit</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) { console.error(err); }
+    }
+
+    // Payment Logic
+    window.openPaymentModal = function(bill) {
+      document.getElementById('p_billId').value = bill.id;
+      document.getElementById('p_patId').value = bill.patient_id;
+      document.getElementById('p_patientName').textContent = bill.first_name + ' ' + bill.last_name;
+      document.getElementById('p_billAmount').textContent = `Total: ${formatMoney(bill.total_amount)} | Balance Due: ${formatMoney(bill.balance)}`;
+      document.getElementById('p_amount').value = bill.balance;
+      document.getElementById('paymentModal').style.display = 'flex';
+    };
+
+    window.closePaymentModal = function() { document.getElementById('paymentModal').style.display = 'none'; };
+
+    document.getElementById('paymentForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = {
+        bill_id: document.getElementById('p_billId').value,
+        patient_id: document.getElementById('p_patId').value,
+        amount: document.getElementById('p_amount').value,
+        payment_method: document.getElementById('p_method').value,
+        reference_no: document.getElementById('p_ref').value
+      };
+      try {
+        await apiFetch('payments', { method: 'POST', body });
+        alert('Payment processed successfully!');
+        closePaymentModal();
+        loadSummary();
+        loadBills();
+        loadPayments();
+      } catch (err) { alert('Payment failed: ' + err.message); }
+    };
+
+    window.showReceipt = async function(paymentId) {
+      // For now, a mock receipt. Ideally fetch full payment details.
+      const res = await apiFetch('payments'); // Just to find the one we want
+      const p = res.payments.find(x => x.id == paymentId);
+      if(!p) return;
+
+      const html = `
+        <div class="receipt-container">
+          <h2 style="text-align:center;">CLINIC HMIS</h2>
+          <p style="text-align:center; font-size: 0.8rem;">Official Payment Receipt</p>
+          <hr style="border: 0.5px dashed #000; margin: 16px 0;" />
+          <p><strong>Receipt No:</strong> REC-${p.id}</p>
+          <p><strong>Date:</strong> ${new Date(p.created_at).toLocaleString()}</p>
+          <p><strong>Patient:</strong> ${p.first_name} ${p.last_name}</p>
+          <hr style="border: 0.5px dashed #000; margin: 16px 0;" />
+          <div style="display:flex; justify-content:space-between; font-weight: 800; font-size: 1.2rem;">
+            <span>TOTAL PAID</span>
+            <span>${formatMoney(p.amount)}</span>
+          </div>
+          <p style="margin-top: 8px;"><strong>Method:</strong> ${p.payment_method.toUpperCase()}</p>
+          <p><strong>Ref:</strong> ${p.reference_no || 'CASH'}</p>
+          <hr style="border: 0.5px dashed #000; margin: 16px 0;" />
+          <p style="text-align:center; font-size: 0.75rem;">Thank you for your visit!</p>
+          <p style="text-align:center; font-size: 0.7rem; color: #666;">Received by: ${p.received_by_name}</p>
+        </div>
+      `;
+      document.getElementById('receiptContent').innerHTML = html;
+      document.getElementById('receiptModal').style.display = 'flex';
+    };
+
+    window.closeReceiptModal = function() { document.getElementById('receiptModal').style.display = 'none'; };
+
+    function formatMoney(amount) {
+      return 'TSh ' + parseFloat(amount).toLocaleString();
+    }
+
+    initBilling();
+  </script>
+</body>
+</html>

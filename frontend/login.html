@@ -3,45 +3,59 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clinic HMIS - Login</title>
+    <title>Login - Clinic HMIS</title>
     <link rel="stylesheet" href="css/styles.css" />
+    <script src="https://unpkg.com/lucide@latest"></script>
   </head>
   <body>
-    <div class="container">
-      <div class="card" style="max-width: 520px; margin: 0 auto;">
-        <h2 style="margin-top: 0;">Login</h2>
+    <div class="auth-wrapper">
+      <div class="card" style="max-width: 440px; width: 100%; padding: 40px;">
+        <div style="text-align: center; margin-bottom: 32px;">
+          <div style="display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; background: var(--sidebar-active-bg); color: var(--primary); border-radius: 16px; margin-bottom: 16px;">
+            <i data-lucide="stethoscope" style="width: 32px; height: 32px;"></i>
+          </div>
+          <h2 style="font-size: 1.75rem; font-weight: 700; color: var(--text-main);">Welcome Back</h2>
+          <p class="muted">Please enter your details to sign in</p>
+        </div>
 
         <div id="error" class="error" style="display:none;"></div>
 
         <form id="loginForm">
-          <div style="margin-bottom: 12px;">
-            <label for="email" class="muted">Email</label>
-            <input id="email" name="email" type="email" autocomplete="username" required />
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <div style="position: relative;">
+              <i data-lucide="mail" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);"></i>
+              <input id="email" name="email" type="email" autocomplete="username" placeholder="name@clinic.local" style="padding-left: 40px;" required />
+            </div>
           </div>
 
-          <div style="margin-bottom: 12px;">
-            <label for="password" class="muted">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
+          <div class="form-group">
+            <label for="password">Password</label>
+            <div style="position: relative;">
+              <i data-lucide="lock" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);"></i>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" style="padding-left: 40px;" required />
+            </div>
           </div>
 
-          <button id="loginBtn" type="submit">Login</button>
+          <button id="loginBtn" type="submit" class="btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;">
+            Sign In
+            <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+          </button>
         </form>
 
-        <p class="muted" style="margin-top: 14px;">
-          No account?
-          <a href="register.html">Register</a>
-        </p>
+        <div style="margin-top: 24px; text-align: center; font-size: 0.875rem;">
+          <p class="muted">
+            Don't have an account? 
+            <a href="register.html" style="color: var(--primary); font-weight: 600; text-decoration: none;">Create one</a>
+          </p>
+        </div>
 
-        <p class="muted" style="margin-top: 14px; font-size: 13px;">
-          Demo accounts:
-          <br />Admin: admin@clinic.local / Admin123!
-          <br />Staff: staff@clinic.local / Staff123!
-        </p>
       </div>
     </div>
 
     <script src="js/app.js?v=20260321"></script>
     <script>
+      lucide.createIcons();
       const form = document.getElementById('loginForm');
       const btn = document.getElementById('loginBtn');
       const errorEl = document.getElementById('error');
@@ -54,15 +68,20 @@
         const password = document.getElementById('password').value;
 
         btn.disabled = true;
+        btn.innerHTML = '<i class="loader"></i> Signing in...';
+        
         try {
-          await apiFetch('auth/login', {
+          const res = await apiFetch('auth/login', {
             method: 'POST',
             body: { email, password }
           });
-          window.location.href = 'dashboard.html';
+          const redirect = getRoleRedirect(res.user.role);
+          window.location.href = redirect;
         } catch (err) {
           setError(errorEl, err.message || 'Login failed');
           errorEl.style.display = 'block';
+          btn.innerHTML = 'Sign In <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>';
+          lucide.createIcons();
         } finally {
           btn.disabled = false;
         }
@@ -70,4 +89,3 @@
     </script>
   </body>
 </html>
-

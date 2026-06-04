@@ -1,102 +1,649 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clinic HMIS - Dashboard</title>
-    <link rel="stylesheet" href="css/styles.css" />
-  </head>
-  <body>
-    <div class="container">
-      <div class="card">
-        <div class="row" style="align-items: center;">
-          <div>
-            <h2 style="margin: 0 0 6px;">Dashboard</h2>
-            <div id="welcome" class="muted"></div>
-          </div>
-          <div style="max-width: 240px;">
-            <button id="logoutBtn" type="button">Logout</button>
-          </div>
-        </div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard - Clinic HMIS</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
 
-        <div id="adminSection" style="display:none; margin-top: 22px;">
-          <h3 style="margin-bottom: 10px;">User Management (Admin)</h3>
-          <div class="muted" style="margin-bottom: 10px; font-size: 13px;">
-            This prototype UI only shows existing users. Admin create/update endpoints will be wired in later phases.
-          </div>
-          <div id="usersTableWrap"></div>
-        </div>
-
-        <div id="info" class="muted" style="margin-top: 18px;">
-          Core modules are now available below.
-        </div>
-
-        <div class="row" style="margin-top: 16px;">
-          <a href="patients.html"><button type="button">Patients</button></a>
-          <a href="visits.html"><button type="button">Visits / Medical History</button></a>
-          <a href="reports.html"><button type="button">Reports</button></a>
-        </div>
-
-        <div class="section">
-          <h3 style="margin-top:0;">System Modules</h3>
-          <table>
-            <tr><th>Module</th><th>Description</th></tr>
-            <tr><td>Authentication</td><td>Secure login/logout with role-based access.</td></tr>
-            <tr><td>Patients</td><td>Register, search, and edit patient demographic records.</td></tr>
-            <tr><td>Visits</td><td>Record and edit visit history with clinical notes.</td></tr>
-            <tr><td>Reports</td><td>Generate date-based visits and new patients summaries.</td></tr>
-          </table>
+  <style>
+    .stat-grid-8 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 1200px) {
+      .stat-grid-8 { grid-template-columns: repeat(2, 1fr); }
+    }
+    .doctor-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .doctor-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+    .btn-review {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .btn-review:hover {
+      background: var(--border);
+      color: var(--text-main);
+    }
+    .btn-send-lab, .btn-send-rx {
+      border: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .doctor-avatar {
+      width: 52px; height: 52px;
+      background: var(--sidebar-active-bg);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--primary); font-weight: 700; font-size: 1.25rem;
+      flex-shrink: 0;
+      border: 2px solid var(--primary);
+    }
+    .doctor-info { flex: 1; min-width: 0; }
+    .doctor-name { font-weight: 700; font-size: 0.95rem; color: var(--text-main); margin-bottom: 2px; }
+    .doctor-meta { font-size: 0.75rem; color: var(--text-muted); }
+    .doctor-stats {
+      display: flex; gap: 16px; align-items: center;
+    }
+    .doctor-stat {
+      text-align: center;
+    }
+    .doctor-stat .num {
+      font-size: 1.25rem; font-weight: 700; color: var(--primary);
+    }
+    .doctor-stat .lbl {
+      font-size: 0.65rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;
+    }
+    .waiting-patient-row {
+      display: flex; align-items: center; gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .waiting-patient-row:last-child { border-bottom: none; }
+    .patient-avatar-sm {
+      width: 40px; height: 40px;
+      background: var(--sidebar-active-bg);
+      color: var(--primary);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.875rem;
+      flex-shrink: 0;
+    }
+    .pulse-dot {
+      width: 10px; height: 10px;
+      background: var(--primary);
+      border-radius: 50%;
+      animation: pulse-anim 2s infinite;
+    }
+    @keyframes pulse-anim {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state i { margin-bottom: 12px; opacity: 0.4; }
+    .action-btn-group {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .btn-send-lab {
+      padding: 4px 10px; font-size: 0.7rem; font-weight: 600;
+      background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe;
+      border-radius: 6px; cursor: pointer; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-send-lab:hover { background: #dbeafe; border-color: #93c5fd; }
+    .btn-send-rx {
+      padding: 4px 10px; font-size: 0.7rem; font-weight: 600;
+      background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0;
+      border-radius: 6px; cursor: pointer; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-send-rx:hover { background: #dcfce7; border-color: #86efac; }
+  </style>
+</head>
+<body>
+  <div class="layout-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i data-lucide="heart-pulse"></i>
+          <span>Clinic HMIS</span>
         </div>
       </div>
-    </div>
+      <nav class="sidebar-nav">
+      </nav>
+      <div style="padding: 16px; border-top: 1px solid var(--border);">
+        <button id="logoutBtn" class="nav-item" style="width: 100%; justify-content: flex-start; background: transparent; border: none; cursor: pointer;">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
 
-    <script src="js/app.js?v=20260321"></script>
-    <script>
-      const welcomeEl = document.getElementById('welcome');
-      const adminSection = document.getElementById('adminSection');
-      const usersTableWrap = document.getElementById('usersTableWrap');
-      const logoutBtn = document.getElementById('logoutBtn');
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Navbar -->
+      <header class="top-navbar">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 700; color: white;">Clinical Dashboard</h1>
+          <p id="welcomeMsg" style="font-size: 0.875rem; color: rgba(255,255,255,0.8);">Welcome back! | <span id="currentDate"></span></p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 20px;">
+          <div class="user-profile" style="background: rgba(255,255,255,0.15); border: none;">
+            <div style="text-align: right; color: white;">
+              <p id="userName" style="font-size: 0.875rem; font-weight: 600;">Loading...</p>
+              <p id="userRole" style="font-size: 0.75rem; opacity: 0.8;"></p>
+            </div>
+            <a href="profile.html" id="userAvatar" class="avatar" style="text-decoration: none; cursor: pointer; transition: transform 0.2s;">A</a>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <a href="profile.html" class="nav-item" style="padding: 10px; margin: 0; background: rgba(255,255,255,0.1); color: white;" title="Settings">
+              <i data-lucide="settings" style="width: 20px; height: 20px;"></i>
+            </a>
+            <button id="topLogoutBtn" class="nav-item" style="padding: 10px; margin: 0; background: rgba(244, 67, 54, 0.2); color: white; border: none; cursor: pointer;" title="Logout">
+              <i data-lucide="log-out" style="width: 20px; height: 20px;"></i>
+            </button>
+          </div>
+        </div>
+      </header>
 
-      function renderUsers(users) {
-        let html = '<table border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse: collapse;">';
-        html += '<tr><th>ID</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th></tr>';
-        for (const u of users) {
-          html += `<tr>
-            <td>${u.id}</td>
-            <td>${u.full_name}</td>
-            <td>${u.email}</td>
-            <td>${u.role}</td>
-            <td>${u.status}</td>
-          </tr>`;
+      <!-- Stats Grid - 8 cards in 2 rows -->
+      <div class="stat-grid-8">
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="users"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Total Patients</h4>
+            <div id="totalPatients" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="stethoscope"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Doctors</h4>
+            <div id="totalDoctors" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="clock"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Waiting Queue</h4>
+            <div id="waitingQueue" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="activity"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Today Visits</h4>
+            <div id="todayVisits" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card" id="revenueCard">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="trending-up"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Today Revenue</h4>
+            <div id="todayRevenue" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="flask-conical"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Pending Lab</h4>
+            <div id="pendingLab" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="pill"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Pending Rx</h4>
+            <div id="pendingRx" class="value">--</div>
+          </div>
+        </div>
+        <div class="stat-card" id="expiryCard">
+          <div class="stat-icon" style="background: var(--sidebar-active-bg); color: var(--primary);">
+            <i data-lucide="alert-circle"></i>
+          </div>
+          <div class="stat-info">
+            <h4>Drug Alerts</h4>
+            <div id="drugAlerts" class="value">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Doctors & Appointments Section -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
+        <!-- Left: Active Doctors -->
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 1.125rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="stethoscope" style="width: 20px; color: var(--primary);"></i>
+              Active Doctors
+            </h3>
+            <div class="pulse-dot" title="Live"></div>
+          </div>
+          <div id="doctorsList" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="empty-state">
+              <i data-lucide="loader" style="width: 32px; height: 32px;"></i>
+              <p>Loading doctors...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Patients Waiting for Doctor -->
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 1.125rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="users" style="width: 20px; color: var(--secondary);"></i>
+              Patients Awaiting Consultation
+            </h3>
+            <a href="queue.html" class="muted" style="font-size: 0.8rem; text-decoration: none;">View Queue →</a>
+          </div>
+          <div id="waitingPatientsList">
+            <div class="empty-state">
+              <i data-lucide="loader" style="width: 32px; height: 32px;"></i>
+              <p>Loading...</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Charts & Tables Layout -->
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 32px;">
+        <!-- Left: Queue Table -->
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 1.125rem; font-weight: 700;">Live Patient Queue</h3>
+            <a href="queue.html" class="muted" style="font-size: 0.875rem; text-decoration: none;">View All</a>
+          </div>
+          <div class="table-container">
+            <table id="queueTable">
+              <thead>
+                <tr>
+                  <th>MRN</th>
+                  <th>Patient Name</th>
+                  <th>Department</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="queueTableBody">
+                <!-- Data injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Right: Recent Activity -->
+        <section class="card">
+          <h3 style="font-size: 1.125rem; font-weight: 700; margin-bottom: 20px;">Recent Activities</h3>
+          <div id="activityList" style="display: flex; flex-direction: column; gap: 16px;">
+            <p class="muted" style="font-size: 0.875rem;">Loading recent logs...</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Admin Tools Section (Conditional) -->
+      <div id="adminToolsSection" style="display: none; margin-bottom: 32px;">
+        <h3 style="font-size: 1.125rem; font-weight: 700; margin-bottom: 20px;">Administrative Quick Access</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+          <a href="users.html" class="stat-card" style="text-decoration: none; border: 1px solid var(--border); transition: all 0.2s;">
+            <div class="stat-icon" style="background: #e0e7ff; color: #4f46e5;">
+              <i data-lucide="user-cog"></i>
+            </div>
+            <div class="stat-info">
+              <h4 style="color: var(--text-main);">User Management</h4>
+              <p class="muted" style="font-size: 0.75rem;">Manage staff and permissions</p>
+            </div>
+          </a>
+          <a href="settings.html" class="stat-card" style="text-decoration: none; border: 1px solid var(--border); transition: all 0.2s;">
+            <div class="stat-icon" style="background: #f1f5f9; color: #475569;">
+              <i data-lucide="settings"></i>
+            </div>
+            <div class="stat-info">
+              <h4 style="color: var(--text-main);">System Settings</h4>
+              <p class="muted" style="font-size: 0.75rem;">Configure clinic identity</p>
+            </div>
+          </a>
+          <a href="reports.html" class="stat-card" style="text-decoration: none; border: 1px solid var(--border); transition: all 0.2s;">
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+              <i data-lucide="bar-chart-3"></i>
+            </div>
+            <div class="stat-info">
+              <h4 style="color: var(--text-main);">Performance Reports</h4>
+              <p class="muted" style="font-size: 0.75rem;">View clinical analytics</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js?v=20260416"></script>
+  <script>
+    lucide.createIcons();
+
+    const userNameEl = document.getElementById('userName');
+    const userRoleEl = document.getElementById('userRole');
+    const userAvatarEl = document.getElementById('userAvatar');
+    const logoutBtn = document.getElementById('logoutBtn');
+    let currentUser = null; // Store logged-in user globally
+
+    async function initDashboard() {
+      try {
+        const me = await requireAuth();
+        currentUser = me;
+        applyRolePermissions(me);
+        
+        if (userNameEl) userNameEl.textContent = me.full_name;
+        if (userRoleEl) userRoleEl.textContent = formatRole(me.role);
+        if (userAvatarEl) userAvatarEl.textContent = me.full_name.charAt(0).toUpperCase();
+
+        // Update Date Display
+        const now = new Date();
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', options);
+
+        if (me.role === 'admin') {
+          document.getElementById('adminToolsSection').style.display = 'block';
+        } else {
+          // Hide sensitive stats for non-admins (Doctors/Clinical)
+          const rev = document.getElementById('revenueCard');
+          const exp = document.getElementById('expiryCard');
+          if (rev) rev.style.display = 'none';
+          if (exp) exp.style.display = 'none';
+          
+          // Re-adjust grid if needed
+          const grid = document.querySelector('.stat-grid-8');
+          if (grid) grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(200px, 1fr))';
         }
-        html += '</table>';
-        usersTableWrap.innerHTML = html;
-      }
 
-      async function loadDashboard() {
-        try {
-          const me = await apiFetch('auth/me', { method: 'GET' });
-          const user = me.user;
-          welcomeEl.textContent = `Logged in as ${user.full_name} (${user.role})`;
-
-          if (user.role === 'admin') {
-            adminSection.style.display = 'block';
-            const res = await apiFetch('users', { method: 'GET' });
-            renderUsers(res.users || []);
+        // Update Active Doctors section header for clinical role
+        if (me.role === 'clinical') {
+          const doctorsSectionTitle = document.querySelector('#doctorsList')?.closest('.card')?.querySelector('h3');
+          if (doctorsSectionTitle) {
+            doctorsSectionTitle.innerHTML = `<i data-lucide="user" style="width: 20px; color: var(--primary);"></i> My Profile`;
+            lucide.createIcons();
           }
-        } catch (err) {
-          // Not logged in (or session expired)
-          window.location.href = 'login.html';
         }
+
+        // Load all sections independently
+        loadStats();
+        loadDoctors();
+        loadQueue();
+        loadActivity();
+
+      } catch (err) {
+        console.error('Dashboard Error:', err);
       }
+    }
+    initDashboard();
 
-      logoutBtn.addEventListener('click', async () => {
-        await apiFetch('auth/logout', { method: 'POST' }).catch(() => null);
-        window.location.href = 'login.html';
-      });
+    async function loadStats() {
+      try {
+        const stats = await apiFetch('reports/summary', { method: 'GET' });
+        document.getElementById('totalPatients').textContent = stats.total_patients ?? '0';
+        document.getElementById('totalDoctors').textContent = stats.total_doctors ?? '0';
+        document.getElementById('waitingQueue').textContent = stats.waiting_count ?? '0';
+        document.getElementById('todayVisits').textContent = stats.today_visits ?? '0';
+        document.getElementById('todayRevenue').textContent = stats.today_revenue ? 'TSh ' + Number(stats.today_revenue).toLocaleString() : 'TSh 0';
+        document.getElementById('pendingLab').textContent = stats.pending_lab ?? '0';
+        document.getElementById('pendingRx').textContent = stats.pending_prescriptions ?? '0';
+        document.getElementById('drugAlerts').textContent = stats.expiring_drugs ?? '0';
+      } catch (err) {
+        console.error('Stats failed:', err);
+        // Show 0 instead of -- on error
+        ['totalPatients','totalDoctors','waitingQueue','todayVisits','todayRevenue','pendingLab','pendingRx','drugAlerts'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.textContent === '--') el.textContent = '0';
+        });
+      }
+    }
 
-      loadDashboard();
-    </script>
-  </body>
+    async function loadDoctors() {
+      const container = document.getElementById('doctorsList');
+      const waitingContainer = document.getElementById('waitingPatientsList');
+      try {
+        const res = await apiFetch('doctors/active', { method: 'GET' });
+        let doctors = res.doctors || [];
+        const waiting = res.waiting_patients || [];
+
+        // For clinical role: only show the logged-in doctor's own card
+        if (currentUser && currentUser.role === 'clinical') {
+          doctors = doctors.filter(d => d.id == currentUser.id);
+        }
+
+        // Render doctors
+        if (doctors.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <i data-lucide="user-x" style="width: 40px; height: 40px;"></i>
+              <p style="margin-top: 8px;">No doctors registered yet</p>
+              <a href="users.html" class="btn-outline" style="margin-top: 12px; font-size: 0.75rem; text-decoration: none; display: inline-block;">Add Doctor</a>
+            </div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = doctors.map(d => `
+          <div class="doctor-card">
+            <div class="doctor-avatar">${d.full_name.charAt(0).toUpperCase()}</div>
+            <div class="doctor-info">
+              <div class="doctor-name">Dr. ${d.full_name}</div>
+              <div class="doctor-meta">${d.email}</div>
+            </div>
+            <div class="doctor-stats">
+              <div class="doctor-stat">
+                <div class="num">${d.queue_count}</div>
+                <div class="lbl">Queue</div>
+              </div>
+              <div class="doctor-stat">
+                <div class="num">${d.today_visits}</div>
+                <div class="lbl">Seen</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        // Render waiting patients
+        if (waiting.length === 0) {
+          waitingContainer.innerHTML = `
+            <div class="empty-state">
+              <i data-lucide="check-circle" style="width: 40px; height: 40px; color: var(--primary);"></i>
+              <p style="margin-top: 8px; font-weight: 600;">All clear!</p>
+              <p class="muted" style="font-size: 0.8rem;">No patients waiting for consultation</p>
+            </div>`;
+        } else {
+          waitingContainer.innerHTML = waiting.map(w => `
+            <div class="waiting-patient-row">
+              <div class="patient-avatar-sm">${w.first_name.charAt(0)}${w.last_name.charAt(0)}</div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-weight: 700; font-size: 0.9rem;">${w.first_name} ${w.last_name}</div>
+                <div class="muted" style="font-size: 0.75rem;">MRN: ${w.patient_no} | ${w.insurance_type || 'Cash'}</div>
+              </div>
+              <span class="badge ${w.priority === 'emergency' ? 'badge-danger' : w.priority === 'urgent' ? 'badge-warning' : 'badge-primary'}" style="${w.priority === 'emergency' ? 'background:#fee2e2;color:#dc2626;' : w.priority === 'urgent' ? '' : 'background:#f1f5f9;color:#64748b;'}">${w.priority.toUpperCase()}</span>
+              <span class="badge ${w.status === 'in_progress' ? 'badge-success' : 'badge-warning'}" style="font-size: 0.65rem;">
+                ${w.status === 'in_progress' ? 'WITH DOCTOR' : 'WAITING'}
+              </span>
+            </div>
+          `).join('');
+        }
+
+        lucide.createIcons();
+      } catch (err) {
+        console.error('Doctors load failed:', err);
+        container.innerHTML = `
+          <div class="empty-state">
+            <p class="muted">Could not load doctor data</p>
+          </div>`;
+        waitingContainer.innerHTML = `
+          <div class="empty-state">
+            <p class="muted">Could not load waiting patients</p>
+          </div>`;
+      }
+    }
+
+    async function loadQueue() {
+      const tbody = document.getElementById('queueTableBody');
+      try {
+        // For doctors: load all today's queue entries (waiting + completed in clinical)
+        const isDoctor = currentUser && currentUser.role === 'clinical';
+        const url = isDoctor ? 'queue?department=clinical' : 'queue?status=waiting';
+        const data = await apiFetch(url, { method: 'GET' });
+        if (!data.queue || data.queue.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">No patients in queue</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.queue.slice(0, 10).map(q => {
+          const isCompleted = q.status === 'completed';
+          let actionHtml = `<a href="queue.html" class="btn-outline" style="padding: 4px 8px; font-size: 0.75rem; text-decoration:none;">View</a>`;
+          
+          // For doctors: show send-to buttons for completed consultations
+          if (isDoctor && isCompleted) {
+            actionHtml = `
+              <div class="action-btn-group" style="display:flex; flex-direction:column; gap:4px;">
+                <div style="display:flex; gap:4px;">
+                  <button class="btn-send-lab" onclick="sendToDepartment(${q.patient_id}, ${q.visit_id || 'null'}, 'lab', this)" title="Send to Laboratory">
+                    <i data-lucide="flask-conical" style="width:12px;height:12px;"></i> Lab
+                  </button>
+                  <button class="btn-send-rx" onclick="sendToDepartment(${q.patient_id}, ${q.visit_id || 'null'}, 'pharmacy', this)" title="Send to Pharmacy">
+                    <i data-lucide="pill" style="width:12px;height:12px;"></i> Rx
+                  </button>
+                </div>
+                <a href="consultation.html?patient_id=${q.patient_id}&visit_id=${q.visit_id || ''}&queue_id=${q.id}" class="btn-review" style="text-decoration:none; justify-content:center;">
+                  <i data-lucide="eye" style="width:12px;height:12px;"></i> Review/Edit
+                </a>
+              </div>`;
+          } else if (isDoctor && (q.status === 'waiting' || q.status === 'in_progress')) {
+            const btnLabel = q.status === 'in_progress' ? 'Resume' : 'Consult';
+            actionHtml = `<a href="consultation.html?patient_id=${q.patient_id}&queue_id=${q.id}&visit_id=${q.visit_id || ''}" class="btn-primary" style="padding: 4px 12px; font-size: 0.75rem; text-decoration:none;">${btnLabel}</a>`;
+          }
+          
+          const statusBadge = isCompleted
+            ? '<span class="badge badge-success" style="font-size:0.7rem;">COMPLETED</span>'
+            : q.status === 'in_progress'
+              ? '<span class="badge badge-warning" style="font-size:0.7rem;">IN PROGRESS</span>'
+              : `<span class="badge ${q.priority === 'emergency' ? 'badge-danger' : q.priority === 'urgent' ? 'badge-warning' : 'badge-primary'}" style="${q.priority !== 'emergency' && q.priority !== 'urgent' ? 'background:#f1f5f9;color:#64748b;' : q.priority === 'emergency' ? 'background:#fee2e2;color:#dc2626;' : ''}">${q.priority.toUpperCase()}</span>`;
+
+          return `
+          <tr>
+            <td><span style="font-family: monospace; font-weight: 600;">${q.patient_no}</span></td>
+            <td><div style="font-weight: 600;">${q.first_name} ${q.last_name}</div></td>
+            <td><span class="badge" style="background:#f1f5f9; color:#475569; font-size: 0.7rem;">${(q.department || 'reception').toUpperCase()}</span></td>
+            <td>${statusBadge}</td>
+            <td>${actionHtml}</td>
+          </tr>`;
+        }).join('');
+        lucide.createIcons();
+      } catch (err) {
+        console.error('Queue load failed:', err);
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red;">Failed to load queue</td></tr>';
+      }
+    }
+
+    async function loadActivity() {
+      const list = document.getElementById('activityList');
+      try {
+        const logs = await apiFetch('audit', { method: 'GET' });
+        if (logs.data && logs.data.length) {
+          list.innerHTML = logs.data.slice(0, 5).map(log => `
+            <div style="display: flex; gap: 12px; align-items: flex-start; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+              <div style="width: 8px; height: 8px; background: var(--primary); border-radius: 50%; margin-top: 6px;"></div>
+              <div>
+                <p style="font-size: 0.875rem; font-weight: 500;">${log.action.replace(/_/g, ' ')}</p>
+                <p class="muted" style="font-size: 0.75rem;">${new Date(log.created_at).toLocaleTimeString()} ${log.full_name ? '- ' + log.full_name : ''}</p>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          list.innerHTML = '<p class="muted">No recent activity.</p>';
+        }
+      } catch (err) {
+        list.innerHTML = '<p class="muted">No recent activity.</p>';
+      }
+    }
+
+    async function sendToDepartment(patientId, visitId, department, btn) {
+      if (!patientId) { alert('Missing patient info.'); return; }
+      const deptLabel = department === 'lab' ? 'Laboratory' : 'Pharmacy';
+      if (!confirm(`Send this patient to ${deptLabel}?`)) return;
+
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '...';
+
+      try {
+        const body = {
+          patient_id: patientId,
+          department: department,
+          priority: 'normal',
+          notes: `Sent to ${deptLabel} by doctor.`
+        };
+        if (visitId) body.visit_id = visitId;
+
+        await apiFetch('queue', { method: 'POST', body });
+        btn.innerHTML = '✓ Sent';
+        btn.style.opacity = '0.6';
+        btn.style.pointerEvents = 'none';
+      } catch (err) {
+        alert('Failed: ' + err.message);
+        btn.innerHTML = oldHtml;
+        btn.disabled = false;
+        lucide.createIcons();
+      }
+    }
+
+    document.getElementById('topLogoutBtn').addEventListener('click', async () => {
+      await apiFetch('auth/logout', { method: 'POST' }).catch(() => null);
+      window.location.href = 'login.html';
+    });
+  </script>
+</body>
 </html>
-

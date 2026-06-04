@@ -3,51 +3,113 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clinic HMIS - Reports</title>
+    <title>Reports - Clinic HMIS</title>
     <link rel="stylesheet" href="css/styles.css" />
+    <script src="https://unpkg.com/lucide@latest"></script>
   </head>
   <body>
-    <div class="container">
-      <div class="card">
-        <div class="row" style="align-items:center;">
-          <h2 style="margin:0;">Reports</h2>
-          <div style="max-width:240px;">
-            <a href="dashboard.html"><button type="button">Back to Dashboard</button></a>
+    <div class="layout-wrapper">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-logo">
+            <i data-lucide="stethoscope"></i>
+            <span>Clinic HMIS</span>
           </div>
         </div>
+        <nav class="sidebar-nav">
+        </nav>
+        <div style="padding: 16px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+          <button id="logoutBtn" class="nav-item" style="width: 100%; height: auto; background: transparent; border: none; font-family: inherit; font-size: inherit; justify-content: flex-start; margin: 0; padding: 12px 16px;">
+            <i data-lucide="log-out"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
 
-        <div id="error" class="error" style="display:none; margin-top: 12px;"></div>
-
-        <h3 style="margin-top: 18px;">Filter Range</h3>
-        <div class="row">
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- Top Navbar -->
+        <header class="top-navbar">
           <div>
-            <label class="muted">From</label>
-            <input id="from" type="date" />
+            <h1 style="font-size: 1.5rem; font-weight: 700;">Reports & Analytics</h1>
+            <p class="muted" style="font-size: 0.875rem;">Generate data-driven insights for the clinic.</p>
           </div>
-          <div>
-            <label class="muted">To</label>
-            <input id="to" type="date" />
+          <div class="user-profile">
+            <div style="text-align: right;">
+              <p id="userName" style="font-size: 0.875rem; font-weight: 600;">Loading...</p>
+              <p id="userRole" class="muted" style="font-size: 0.75rem; text-transform: capitalize;"></p>
+            </div>
+            <div id="userAvatar" class="avatar">U</div>
+          </div>
+        </header>
+
+        <div id="error" class="error" style="display:none;"></div>
+
+        <div class="card">
+          <h3 style="font-size: 1.125rem; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="filter" style="width: 20px; color: var(--primary);"></i>
+            Report Parameters
+          </h3>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>From Date</label>
+              <input id="from" type="date" />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>To Date</label>
+              <input id="to" type="date" />
+            </div>
+            <div style="display: flex; gap: 12px;">
+              <button id="loadVisitsBtn" class="btn-primary" style="flex: 1;">
+                <i data-lucide="list"></i> Visits
+              </button>
+              <button id="loadPatientsBtn" class="btn-primary" style="flex: 1;">
+                <i data-lucide="user-plus"></i> New Patients
+              </button>
+            </div>
+            <button id="downloadCsvBtn" class="btn-outline">
+              <i data-lucide="download"></i> Export CSV
+            </button>
           </div>
         </div>
-        <div class="row" style="margin-top: 12px;">
-          <button id="loadVisitsBtn" type="button">Load Visits Report</button>
-          <button id="loadPatientsBtn" type="button">Load New Patients Report</button>
-          <button id="downloadCsvBtn" class="btn-secondary" type="button">Download CSV</button>
+
+        <!-- Summary Row -->
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon">
+              <i data-lucide="file-text"></i>
+            </div>
+            <div id="summary" class="stat-info">
+              <h4>Report Summary</h4>
+              <div class="value" style="font-size: 1.125rem;">Select dates to begin</div>
+            </div>
+          </div>
         </div>
 
-        <h3 style="margin-top: 22px;">Summary</h3>
-        <div id="summary" class="muted">No report loaded yet.</div>
-
-        <h3 style="margin-top: 22px;">Report Data</h3>
-        <div id="tableWrap" style="margin-top: 12px;"></div>
-      </div>
+        <!-- Report Data -->
+        <div class="card">
+          <h3 style="font-size: 1.125rem; margin-bottom: 20px;">Report Data Output</h3>
+          <div id="tableWrap" class="table-container">
+            <div style="text-align: center; padding: 40px;" class="muted">
+              <i data-lucide="bar-chart" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.2;"></i>
+              <p>No data loaded for the selected range.</p>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
 
     <script src="js/app.js?v=20260321"></script>
     <script>
+      lucide.createIcons();
+      const userNameEl = document.getElementById('userName');
+      const userRoleEl = document.getElementById('userRole');
+      const userAvatarEl = document.getElementById('userAvatar');
       const errorEl = document.getElementById('error');
       const summaryEl = document.getElementById('summary');
       const tableWrap = document.getElementById('tableWrap');
+      const logoutBtn = document.getElementById('logoutBtn');
       let currentCsvRows = [];
       let currentCsvHeaders = [];
 
@@ -60,11 +122,15 @@
         return { from, to };
       }
 
+      function updateSummary(text) {
+        summaryEl.querySelector('.value').textContent = text;
+      }
+
       async function loadVisitsReport() {
         const { from, to } = getRange();
         const res = await apiFetch(`reports/visits?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'GET' });
         const s = res.summary || {};
-        summaryEl.textContent = `Total visits: ${s.total_visits || 0}, Unique patients: ${s.total_unique_patients || 0}`;
+        updateSummary(`Total visits: ${s.total_visits || 0}, Unique patients: ${s.total_unique_patients || 0}`);
 
         const rows = (res.rows || []).map((r) => [
           r.id,
@@ -75,17 +141,15 @@
         ]);
         currentCsvHeaders = ['Visit ID', 'Visit Date', 'Patient No', 'Patient Name', 'Reason'];
         currentCsvRows = rows;
-        tableWrap.innerHTML = renderSimpleTable(
-          currentCsvHeaders,
-          rows
-        );
+        tableWrap.innerHTML = renderSimpleTable(currentCsvHeaders, rows);
+        lucide.createIcons();
       }
 
       async function loadNewPatientsReport() {
         const { from, to } = getRange();
         const res = await apiFetch(`reports/new-patients?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'GET' });
         const s = res.summary || {};
-        summaryEl.textContent = `Total new patients: ${s.total_new_patients || 0}`;
+        updateSummary(`Total new patients: ${s.total_new_patients || 0}`);
 
         const rows = (res.rows || []).map((r) => [
           r.id,
@@ -97,10 +161,8 @@
         ]);
         currentCsvHeaders = ['Patient ID', 'Patient No', 'Patient Name', 'Sex', 'Phone', 'Created At'];
         currentCsvRows = rows;
-        tableWrap.innerHTML = renderSimpleTable(
-          currentCsvHeaders,
-          rows
-        );
+        tableWrap.innerHTML = renderSimpleTable(currentCsvHeaders, rows);
+        lucide.createIcons();
       }
 
       function toCsv(headers, rows) {
@@ -131,31 +193,36 @@
 
       document.getElementById('loadVisitsBtn').addEventListener('click', async () => {
         setError(errorEl, '');
-        try {
-          await loadVisitsReport();
-        } catch (err) {
-          setError(errorEl, err.message || 'Failed to load visits report');
-        }
+        try { await loadVisitsReport(); } catch (err) { setError(errorEl, err.message); }
       });
 
       document.getElementById('loadPatientsBtn').addEventListener('click', async () => {
         setError(errorEl, '');
-        try {
-          await loadNewPatientsReport();
-        } catch (err) {
-          setError(errorEl, err.message || 'Failed to load new patients report');
-        }
+        try { await loadNewPatientsReport(); } catch (err) { setError(errorEl, err.message); }
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        await apiFetch('auth/logout', { method: 'POST' }).catch(() => null);
+        window.location.href = 'login.html';
       });
 
       (async () => {
-        await requireAuth();
-        const today = new Date();
-        const weekAgo = new Date(today);
-        weekAgo.setDate(today.getDate() - 7);
-        document.getElementById('to').value = today.toISOString().slice(0, 10);
-        document.getElementById('from').value = weekAgo.toISOString().slice(0, 10);
+        try {
+          const me = await requireAuth();
+          applyRolePermissions(me);
+          if (document.getElementById('userName')) document.getElementById('userName').textContent = me.full_name;
+          if (document.getElementById('userRole')) document.getElementById('userRole').textContent = formatRole(me.role);
+          if (document.getElementById('userAvatar')) document.getElementById('userAvatar').textContent = me.full_name.charAt(0).toUpperCase();
+
+          const today = new Date();
+          const weekAgo = new Date(today);
+          weekAgo.setDate(today.getDate() - 7);
+          document.getElementById('to').value = today.toISOString().slice(0, 10);
+          document.getElementById('from').value = weekAgo.toISOString().slice(0, 10);
+        } catch (err) {
+          window.location.href = 'login.html';
+        }
       })();
     </script>
   </body>
 </html>
-

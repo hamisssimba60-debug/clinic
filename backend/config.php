@@ -5,7 +5,7 @@ declare(strict_types=1);
 // If your MySQL root password is not empty, update DB_PASS.
 return [
   'db_host' => 'localhost',
-  'db_port' => 3307,
+  'db_port' => 3306,
   'db_name' => 'clinic_hamis',
   'db_user' => 'root',
   'db_pass' => '',
